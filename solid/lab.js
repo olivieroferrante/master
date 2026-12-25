@@ -25,10 +25,11 @@ function button(box, text, on, cls){ const b=h("button","btn sm"+(cls?" "+cls:""
 function readout(box){ const r=h("div","readout"); box.appendChild(r); return r; }
 
 // canvas with device-pixel-ratio handling and automatic redraw on resize
-function canvas(box, aspect, draw){
+// tall: another aspect for a narrow screen (iPhone); then st.tall is true and the panels go one above the other
+function canvas(box, aspect, draw, tall){
   const wrap=h("div","cvwrap"); const cv=document.createElement("canvas"); wrap.appendChild(cv); box.appendChild(wrap);
   const ctx=cv.getContext("2d"); const st={cv,ctx,w:0,h:0};
-  st.resize=()=>{ const w=Math.max(260, wrap.clientWidth||600); const hh=Math.round(w*aspect); const r=window.devicePixelRatio||1;
+  st.resize=()=>{ const w=Math.max(260, wrap.clientWidth||600); st.tall=!!tall&&w<520; const hh=Math.round(w*(st.tall?tall:aspect)); const r=window.devicePixelRatio||1;
     cv.width=Math.round(w*r); cv.height=Math.round(hh*r); cv.style.width=w+"px"; cv.style.height=hh+"px"; ctx.setTransform(r,0,0,r,0,0); st.w=w; st.h=hh; draw&&draw(); };
   st.redraw=()=>{ ctx.clearRect(0,0,st.w,st.h); draw&&draw(); };
   if(window.ResizeObserver){ const ro=new ResizeObserver(()=>{ if(Math.abs((wrap.clientWidth||0)-st.w)>2) st.resize(); }); ro.observe(wrap); }
@@ -92,22 +93,22 @@ SIMS.push({id:"stats", ch:"5", title:"Fermi–Dirac, Bose–Einstein and Boltzma
           `Right panel: heating changes the occupation only in a shell of width $\\sim k_BT$ around $E_F$. Only these electrons can absorb heat: this is why the electronic specific heat is small and $\\propto T$ (§11.7).`],
   mount(box){
     const ctl=h("div","ctl"); let T=0.08;
-    const st=canvas(box,0.46,draw); box.appendChild(ctl);
+    const st=canvas(box,0.46,draw,1.35); box.appendChild(ctl);
     const s=slider(ctl,{label:"k<sub>B</sub>T / E<sub>F</sub>",min:0.005,max:0.4,step:0.005,value:T,fmt:x=>x.toFixed(3)},v=>{T=v; st.redraw();});
-    function draw(){ const {ctx,w,h:H}=st; const half=w/2;
-      const A=Ax(ctx,{x:40,y:18,w:half-60,h:H-50},[-4,5],[0,2.05]);
-      A.frame("x = (E−μ)/kBT","n(x)",{yAxisAt:0,xt:[[-4,"−4"],[-2,"−2"],[0,"0"],[2,"2"],[4,"4"]],yt:[[1,"1"],[2,"2"]]});
+    function draw(){ const {ctx,w,h:H,tall}=st; const half=tall?0:w/2, hA=tall?H/2:H, wA=tall?w:w/2;
+      const A=Ax(ctx,{x:tall?16:40,y:18,w:wA-(tall?30:60),h:hA-50},[-4,5],[0,2.05]);
+      A.frame("x","n(x)",{yAxisAt:0,xt:[[-4,"−4"],[-2,"−2"],[0,"0"],[2,"2"],[4,"4"]],yt:[[1,"1"],[2,"2"]]});
       A.clip(()=>{ A.fn(x=>Math.exp(-x),C.grey,2,[6,4]); A.fn(x=>1/(Math.exp(x)-1),C.orange,2.4,null,0.02,5); A.fn(x=>1/(Math.exp(x)+1),C.blue,2.6); });
       A.hline(1,"#c9c2b4",[2,4]);
-      legend(ctx,A.X(1.2),A.Y(1.75),[[C.blue,"Fermi–Dirac"],[C.orange,"Bose–Einstein"],[C.grey,"Boltzmann",[6,4]]]);
-      const B=Ax(ctx,{x:half+30,y:18,w:half-50,h:H-50},[0,1.8],[0,1.6]);
+      legend(ctx,A.X(tall?1.6:1.2),A.Y(1.75),[[C.blue,"Fermi–Dirac"],[C.orange,"Bose–Einstein"],[C.grey,"Boltzmann",[6,4]]]);
+      const B=Ax(ctx,{x:half+30,y:tall?H/2+18:18,w:wA-50,h:hA-50},[0,1.8],[0,1.6]);
       B.frame("E / EF","",{xt:[[0,"0"],[1,"EF"],[1.5,"1.5"]],yt:[[1,"1"]]});
       const f=E=>1/(Math.exp((E-1)/T)+1), g=E=>Math.sqrt(E);
       // shaded occupied states g·f
       ctx.save(); ctx.fillStyle="rgba(31,78,128,0.18)"; ctx.beginPath(); ctx.moveTo(B.X(0),B.Y(0)); for(let i=0;i<=300;i++){ const E=1.8*i/300; ctx.lineTo(B.X(E),B.Y(g(E)*f(E))); } ctx.lineTo(B.X(1.8),B.Y(0)); ctx.closePath(); ctx.fill(); ctx.restore();
       B.fn(g,C.grey,1.6,[5,4]); B.fn(f,C.blue,2.4); B.fn(E=>g(E)*f(E),C.blue,1.2);
       B.vline(1,C.red); ctx.save(); ctx.fillStyle="rgba(176,58,46,0.12)"; ctx.fillRect(B.X(1-2*T),B.r.y,B.X(1+2*T)-B.X(1-2*T),B.r.h); ctx.restore();
-      legend(ctx,B.r.x+B.r.w-150,B.r.y+B.r.h-40,[[C.blue,"f(E), Fermi–Dirac"],[C.grey,"g(E) ∝ √E",[5,4]]]);
+      legend(ctx,B.r.x+10,B.r.y+8,[[C.blue,tall?"f(E), Fermi–Dirac":"f(E)"],[C.grey,"g(E) ∝ √E",[5,4]]]);
       B.text(1+2*T+0.02,1.45,"±2kBT",C.red);
     }
   }});
@@ -129,7 +130,7 @@ SIMS.push({id:"lattice2d", ch:"2–3", title:"2D lattices: primitive cell, Wigne
           `Centred rectangular: the WS cell is a non-regular hexagon. Hexagonal: a regular hexagon.`],
   mount(box){
     let r=1, g=90; const ctl=h("div","ctl");
-    const st=canvas(box,0.5,draw); box.appendChild(ctl);
+    const st=canvas(box,0.5,draw,1.7); box.appendChild(ctl);
     const name=h("div","readout");
     const sr=slider(ctl,{label:"|a₂| / |a₁|",min:0.5,max:2,step:0.01,value:r},v=>{r=v; st.redraw();});
     const sg=slider(ctl,{label:"angle γ",min:30,max:150,step:0.5,value:g,fmt:x=>x.toFixed(1)+"°"},v=>{g=v; st.redraw();});
@@ -141,11 +142,11 @@ SIMS.push({id:"lattice2d", ch:"2–3", title:"2D lattices: primitive cell, Wigne
       if(eq(r,1)&&(eq(g,60)||eq(g,120))) return "hexagonal";
       if(eq(r,1)||eq(Math.abs(c),0.5)||eq(Math.abs(c),r*r)) return "centred rectangular";
       return "oblique"; }
-    function draw(){ const {ctx,w,h:H}=st; const half=w/2;
+    function draw(){ const {ctx,w,tall}=st; const half=tall?w:w/2, H=tall?st.h/2:st.h, rx=tall?0:half, ry=tall?H:0;
       const a1=[1,0], a2=[r*Math.cos(g*PI/180), r*Math.sin(g*PI/180)];
       const det=a1[0]*a2[1]-a1[1]*a2[0];
       const b1=[2*PI*a2[1]/det,-2*PI*a2[0]/det], b2=[-2*PI*a1[1]/det,2*PI*a1[0]/det];
-      const panel=(x0,v1,v2,scale,lab1,lab2,col)=>{
+      const panel=(x0,yy,v1,v2,scale,lab1,lab2,col)=>{ ctx.save(); ctx.translate(0,yy);
         const cx=x0+half/2, cy=H/2; const P=(x,y)=>[cx+x*scale, cy-y*scale];
         ctx.save(); ctx.beginPath(); ctx.rect(x0+4,4,half-8,H-8); ctx.clip();
         const nb=[]; for(let i=-3;i<=3;i++) for(let j=-3;j<=3;j++){ if(!i&&!j) continue; nb.push([i*v1[0]+j*v2[0], i*v1[1]+j*v2[1]]); }
@@ -158,13 +159,13 @@ SIMS.push({id:"lattice2d", ch:"2–3", title:"2D lattices: primitive cell, Wigne
         const o=P(0,0), e1=P(v1[0],v1[1]), e2=P(v2[0],v2[1]);
         arrow(ctx,o[0],o[1],e1[0],e1[1],col,2.4); arrow(ctx,o[0],o[1],e2[0],e2[1],C.orange,2.4);
         ctx.font="bold 14px system-ui, sans-serif"; ctx.fillStyle=col; ctx.fillText(lab1,e1[0]+4,e1[1]+16); ctx.fillStyle=C.orange; ctx.fillText(lab2,e2[0]+6,e2[1]-4);
-        ctx.restore();
+        ctx.restore(); ctx.restore();
       };
       const sReal=Math.min(half,H)/4.2, bmax=Math.max(Math.hypot(...b1),Math.hypot(...b2));
-      panel(0,a1,a2,sReal*0.9,"a₁","a₂",C.blue);
-      panel(half,b1,b2,Math.min(half,H)/(2.6*bmax),"b₁","b₂",C.purple);
-      ctx.save(); ctx.strokeStyle=C.line; ctx.beginPath(); ctx.moveTo(half,8); ctx.lineTo(half,H-8); ctx.stroke();
-      ctx.fillStyle=C.muted; ctx.font="12.5px system-ui, sans-serif"; ctx.fillText("real space (WS cell in green)",10,18); ctx.fillText("reciprocal space (1st Brillouin zone in green)",half+10,18); ctx.restore();
+      panel(0,0,a1,a2,sReal*0.9,"a₁","a₂",C.blue);
+      panel(rx,ry,b1,b2,Math.min(half,H)/(2.6*bmax),"b₁","b₂",C.purple);
+      ctx.save(); ctx.strokeStyle=C.line; ctx.beginPath(); if(tall){ ctx.moveTo(8,H); ctx.lineTo(w-8,H); } else { ctx.moveTo(half,8); ctx.lineTo(half,H-8); } ctx.stroke();
+      ctx.font="12.5px system-ui, sans-serif"; [["real space (WS cell in green)",0,0],["reciprocal space (1st Brillouin zone in green)",rx,ry]].forEach(([t,x,y])=>{ ctx.fillStyle=C.paper; ctx.fillRect(x+5,y+4,ctx.measureText(t).width+10,20); ctx.fillStyle=C.muted; ctx.fillText(t,x+10,y+18); }); ctx.restore();
       name.innerHTML=`Lattice: <b>${kind()}</b> · |b₁| = ${fmt(Math.hypot(...b1))}, |b₂| = ${fmt(Math.hypot(...b2))} (units 1/|a₁|) · a₁·b₁ = ${fmt(a1[0]*b1[0]+a1[1]*b1[1])} = 2π, a₁·b₂ = ${fmt(a1[0]*b2[0]+a1[1]*b2[1])}, a₂·b₁ = ${fmt(a2[0]*b1[0]+a2[1]*b1[1])}`;
     }
   }});
@@ -256,23 +257,23 @@ SIMS.push({id:"tb", ch:"8", title:"Tight binding: band, velocity, density of sta
           `2D: at low filling the Fermi surface is a circle (free electrons); at half filling it becomes a square touching the zone boundary; above, it is better described by holes around the corners.`],
   mount(box){
     let n=1; const ctl=h("div","ctl");
-    const st=canvas(box,0.5,draw); box.appendChild(ctl);
+    const st=canvas(box,0.5,draw,1.75); box.appendChild(ctl);
     slider(ctl,{label:"electrons per atom",min:0.02,max:2,step:0.01,value:n},v=>{n=v; st.redraw();});
     const out=readout(ctl);
     // 2D: E_F for filling n by grid counting
     const G=120, grid=[]; for(let i=0;i<G;i++) for(let j=0;j<G;j++){ const kx=-PI+2*PI*(i+0.5)/G, ky=-PI+2*PI*(j+0.5)/G; grid.push(-2*(Math.cos(kx)+Math.cos(ky))); }
     const sorted=grid.slice().sort((a,b)=>a-b);
-    function draw(){ const {ctx,w,h:H}=st; const W1=w*0.56;
+    function draw(){ const {ctx,w,tall}=st; const W1=tall?w:w*0.56, H=tall?st.h*0.46:st.h;
       const kF=n*PI/2; const EF1=-2*Math.cos(kF);
-      const A=Ax(ctx,{x:44,y:16,w:W1*0.62-50,h:H-48},[-PI,PI],[-2.6,2.6]);
+      const top=tall?16:42; const A=Ax(ctx,{x:44,y:top,w:W1*0.62-50,h:H-32-top},[-PI,PI],[-2.6,2.6]);
       A.frame("k","E",{yAxisAt:0,xAxisAt:-2.6,xt:[[-PI,"−π/a"],[0,"0"],[PI,"π/a"]],yt:[[-2,"−2"],[0,"0"],[2,"2"]]});
       // occupied states
       ctx.save(); ctx.fillStyle="rgba(31,78,128,0.18)"; ctx.beginPath(); ctx.moveTo(A.X(-kF),A.Y(-2.6)); for(let i=0;i<=200;i++){ const k=-kF+2*kF*i/200; ctx.lineTo(A.X(k),A.Y(-2*Math.cos(k))); } ctx.lineTo(A.X(kF),A.Y(-2.6)); ctx.closePath(); ctx.fill(); ctx.restore();
       A.fn(k=>-2*Math.cos(k),C.blue,2.6); A.fn(k=>2*Math.sin(k)*0.9,C.orange,1.8,[6,4]);
       A.hline(EF1,C.red); A.text(PI*0.98,EF1+0.12,"EF",C.red,"right");
-      legend(ctx,A.r.x+8,A.r.y+12,[[C.blue,"E(k)"],[C.orange,"v(k) (scaled)",[6,4]]]);
+      if(tall) legend(ctx,A.r.x+2,A.r.y+2,[[C.blue,"E(k)"],[C.orange,"v(k)",[6,4]]]); else { legend(ctx,A.r.x,10,[[C.blue,"E(k)"]]); legend(ctx,A.r.x+72,10,[[C.orange,"v(k), scaled",[6,4]]]); }
       // DOS panel
-      const B=Ax(ctx,{x:W1*0.62+4,y:16,w:W1*0.38-16,h:H-48},[0,1.2],[-2.6,2.6]);
+      const B=Ax(ctx,{x:W1*0.62+4,y:top,w:W1*0.38-16,h:H-32-top},[0,1.2],[-2.6,2.6]);
       B.frame("g(E)","",{});
       B.clip(()=>{ const ys=[],xs=[]; for(let i=1;i<300;i++){ const E=-2+4*i/300; ys.push(E); xs.push(Math.min(1.15,0.18/Math.sqrt(4-E*E))); }
         ctx.save(); ctx.fillStyle="rgba(31,78,128,0.18)"; ctx.beginPath(); ctx.moveTo(B.X(0),B.Y(-2)); for(let i=0;i<ys.length;i++){ if(ys[i]>EF1) break; ctx.lineTo(B.X(xs[i]),B.Y(ys[i])); } ctx.lineTo(B.X(0),B.Y(Math.min(EF1,2))); ctx.closePath(); ctx.fill(); ctx.restore();
@@ -280,7 +281,7 @@ SIMS.push({id:"tb", ch:"8", title:"Tight binding: band, velocity, density of sta
       B.hline(EF1,C.red);
       // 2D Fermi surface
       const idx=Math.min(sorted.length-1,Math.max(0,Math.round(n/2*sorted.length)-1)); const EF2=n>=1.999?4:sorted[idx];
-      const sz=Math.min(w-W1-30,H-40); const x0=W1+14+(w-W1-28-sz)/2, y0=(H-sz)/2+4;
+      const H2=st.h-H, sz=tall?Math.min(w-60,H2-40):Math.min(w-W1-30,H-40), x0=tall?(w-sz)/2:W1+14+(w-W1-28-sz)/2, y0=tall?H+30:(H-sz)/2+4;
       const cell=sz/G; ctx.save();
       for(let i=0;i<G;i++) for(let j=0;j<G;j++){ if(grid[i*G+j]<=EF2){ ctx.fillStyle="rgba(31,78,128,0.30)"; ctx.fillRect(x0+i*cell,y0+(G-1-j)*cell,cell+0.6,cell+0.6); } }
       ctx.strokeStyle=C.green; ctx.lineWidth=1.6; ctx.strokeRect(x0,y0,sz,sz);
@@ -291,7 +292,7 @@ SIMS.push({id:"tb", ch:"8", title:"Tight binding: band, velocity, density of sta
         for(let e=0;e<4;e++){ const a=v[e], b=v[(e+1)%4]; if((a<0)!==(b<0)){ const t=a/(a-b); const P0=p[e],P1=p[(e+1)%4]; pts.push(XY(P0[0]+t*(P1[0]-P0[0]),P0[1]+t*(P1[1]-P0[1]))); } }
         if(pts.length>=2){ ctx.moveTo(...pts[0]); ctx.lineTo(...pts[1]); if(pts.length===4){ ctx.moveTo(...pts[2]); ctx.lineTo(...pts[3]); } } }
       ctx.stroke();
-      ctx.fillStyle=C.muted; ctx.font="12.5px system-ui, sans-serif"; ctx.textAlign="center"; ctx.fillText("2D square lattice: 1st BZ, occupied states, Fermi surface (red)",x0+sz/2,y0-4<14?14:y0-4);
+      ctx.fillStyle=C.muted; ctx.font="12.5px system-ui, sans-serif"; ctx.textAlign="center"; ctx.fillText(tall?"2D: 1st BZ, occupied states, Fermi surface (red)":"2D square lattice: 1st BZ, occupied states, Fermi surface (red)",x0+sz/2,y0-8<14?14:y0-8);
       ctx.restore();
       const kind = n>1.98?"full band → <b>insulator</b>":n<0.03?"almost empty band":"partly filled band → <b>metal</b>";
       out.innerHTML=`1D: k<sub>F</sub> = ${fmt(n/2,2)}·π/a, E<sub>F</sub> = ${fmt(EF1,2)} |γ| · ${kind}. ${Math.abs(n-1)<0.02?" Half filling: in 2D the Fermi surface is the square joining the midpoints of the zone edges.":""}`;
@@ -307,7 +308,7 @@ SIMS.push({id:"blochosc", ch:"9", title:"An electron in a constant field: Bloch 
           `Collisions (time $\\tau$) reset $k$ before the oscillation completes. With $\\tau\\ll T_B$, the normal case in metals, the electron only explores the bottom of the band, behaves like a free particle of mass $m^*$, and drifts: Ohm's law. Bloch oscillations need $\\tau\\gg T_B$ (superlattices, cold atoms).`],
   mount(box){
     let tau=Infinity, k=0, t=0, x=0, trace=[], drift=0, simt=0; const ctl=h("div","ctl");
-    const st=canvas(box,0.56,draw); box.appendChild(ctl);
+    const st=canvas(box,0.56,draw,1.15); box.appendChild(ctl);
     const row=h("div","row"); ctl.appendChild(row);
     let an; const pb=button(row,"❚❚ Pause",()=>{ if(an.on){ an.pause(); pb.textContent="▶ Play"; } else { an.play(); pb.textContent="❚❚ Pause"; } });
     button(row,"↺ Reset",()=>{ k=0; t=0; x=0; trace=[]; drift=0; simt=0; st.redraw(); });
@@ -318,18 +319,18 @@ SIMS.push({id:"blochosc", ch:"9", title:"An electron in a constant field: Bloch 
     an=animator(st,dt=>{ const dT=dt*speed; const steps=8; for(let s=0;s<steps;s++){ const d=dT/steps; k-=2*PI*d; if(k<-PI) k+=2*PI; x+=Math.sin(k)*d*2*PI; t+=d; simt+=d;
         if(isFinite(tau) && Math.random()<d/tau){ k=0; } }
       trace.push([t,x]); if(trace.length>1200) trace.shift(); drift = simt>0? x/simt:0; st.redraw(); });
-    function draw(){ const {ctx,w,h:H}=st; const W1=w*0.42;
-      const A=Ax(ctx,{x:40,y:16,w:W1-56,h:H*0.5-30},[-PI,PI],[-2.4,2.4]);
+    function draw(){ const {ctx,w,h:H,tall}=st; const W1=tall?w/2:w*0.42;
+      const A=Ax(ctx,{x:tall?26:40,y:16,w:W1-(tall?42:56),h:H*0.5-(tall?46:30)},[-PI,PI],[-2.4,2.4]);
       A.frame("k","E",{yAxisAt:0,xAxisAt:-2.4,xt:[[-PI,"−π/a"],[0,"0"],[PI,"π/a"]],yt:[[-2,"−2t"],[2,"2t"]]});
       A.fn(q=>-2*Math.cos(q),C.blue,2.4);
       ctx.save(); ctx.fillStyle="rgba(176,58,46,0.08)"; ctx.fillRect(A.X(-PI),A.r.y,A.X(-PI/2)-A.X(-PI),A.r.h); ctx.fillRect(A.X(PI/2),A.r.y,A.X(PI)-A.X(PI/2),A.r.h); ctx.restore();
       const neg=Math.abs(k)>PI/2; A.dot(k,-2*Math.cos(k),neg?C.red:C.blue,6);
-      const B=Ax(ctx,{x:40,y:H*0.5+12,w:W1-56,h:H*0.5-40},[-PI,PI],[-1.2,1.2]);
+      const B=Ax(ctx,tall?{x:W1+20,y:16,w:W1-42,h:H*0.5-46}:{x:40,y:H*0.5+12,w:W1-56,h:H*0.5-40},[-PI,PI],[-1.2,1.2]);
       B.frame("k","v",{yAxisAt:0,xAxisAt:0,xt:[[-PI,"−π/a"],[PI,"π/a"]],yt:[]});
       B.fn(q=>Math.sin(q),C.orange,2.2); B.dot(k,Math.sin(k),neg?C.red:C.orange,5);
       const tmax=Math.max(3,t), tmin=Math.max(0,tmax-3);
       const xs=trace.map(p=>p[1]); const lo=Math.min(-2.2,...xs.slice(-600)), hi=Math.max(0.4,...xs.slice(-600));
-      const Cx=Ax(ctx,{x:W1+40,y:16,w:w-W1-56,h:H-48},[tmin,tmax],[lo-0.2,hi+0.2]);
+      const Cx=Ax(ctx,tall?{x:26,y:H*0.5+20,w:w-46,h:H*0.5-36}:{x:W1+40,y:16,w:w-W1-56,h:H-48},[tmin,tmax],[lo-0.2,hi+0.2]);
       Cx.frame("t / TB","x (position)",{xAxisAt:0,xt:[[Math.ceil(tmin),String(Math.ceil(tmin))],[Math.ceil(tmin)+1,String(Math.ceil(tmin)+1)],[Math.ceil(tmin)+2,String(Math.ceil(tmin)+2)]],yt:[]});
       Cx.clip(()=>Cx.path(trace.map(p=>p[0]),xs,C.purple,2));
       out.innerHTML = `k = ${fmt(k/PI,2)} π/a · m* ${neg?'<b style="color:#b03a2e">&lt; 0</b> (upper half of the band)':"&gt; 0"} · ${isFinite(tau)?`mean drift velocity ≈ ${fmt(drift,2)} (negative: electrons drift against the field)`:"no collisions: pure oscillation, no drift"}`;
@@ -347,7 +348,7 @@ SIMS.push({id:"chain", ch:"10", title:"Lattice vibrations: the chain of equal at
           `Diatomic with $m\\to M$: the gap closes and you recover the equal-atom chain folded into a zone half as large.`],
   mount(box){
     let mode="mono", q=0.4*PI, ratio=0.5, br="ac", ph=0; const ctl=h("div","ctl");
-    const st=canvas(box,0.66,draw); box.appendChild(ctl);
+    const st=canvas(box,0.66,draw,0.98); box.appendChild(ctl);
     seg(ctl,"Chain",[["mono","Equal atoms"],["di","Two atoms per cell"]],mode,m=>{ mode=m; qs.el.min = m==="mono"?-2*PI:-PI; qs.el.max = m==="mono"?2*PI:PI; if(Math.abs(q)>PI&&m==="di") qs.set(0.4*PI); brWrap.style.display=m==="di"?"":"none"; ms.el.closest(".sl").style.display=m==="di"?"":"none"; st.redraw(); });
     const qs=slider(ctl,{label:"q",min:-2*PI,max:2*PI,step:0.005,value:q,fmt:x=>(x/PI).toFixed(2)+" π/a"},v=>{q=v; st.redraw();});
     const ms=slider(ctl,{label:"m / M",min:0.1,max:1,step:0.01,value:ratio},v=>{ratio=v; st.redraw();}); ms.el.closest(".sl").style.display="none";
@@ -448,26 +449,26 @@ SIMS.push({id:"sclengths", ch:"12", title:"The two lengths of superconductivity:
           `The exact border from the Ginzburg–Landau equations is $\\kappa=1/\\sqrt2\\approx0.71$.`],
   mount(box){
     let lam=1, xi=2; const ctl=h("div","ctl");
-    const st=canvas(box,0.5,draw); box.appendChild(ctl);
+    const st=canvas(box,0.5,draw,0.95); box.appendChild(ctl);
     const sl=slider(ctl,{label:"λ (penetration depth)",min:0.1,max:3,step:0.01,value:lam},v=>{lam=v; st.redraw();});
     const sx=slider(ctl,{label:"ξ (coherence length)",min:0.1,max:3,step:0.01,value:xi},v=>{xi=v; st.redraw();});
     const row=h("div","row"); ctl.appendChild(row);
     button(row,"Like Al (ξ ≫ λ)",()=>{ sl.set(0.15); sx.set(3); }); button(row,"Like an alloy (ξ ≪ λ)",()=>{ sl.set(2.5); sx.set(0.3); }); button(row,"κ = 1/√2",()=>{ sl.set(1.41); sx.set(2); });
     const out=readout(ctl);
-    function draw(){ const {ctx,w,h:H}=st;
-      const A=Ax(ctx,{x:40,y:18,w:w-60,h:H-52},[-1.5,8],[0,1.15]);
+    function draw(){ const {ctx,w,h:H,tall}=st;
+      const A=Ax(ctx,{x:tall?14:40,y:18,w:w-(tall?28:60),h:H-52},[-1.5,8],[0,tall?1.4:1.15]);
       ctx.save(); ctx.fillStyle="rgba(138,138,138,0.12)"; ctx.fillRect(A.X(-1.5),A.r.y,A.X(0)-A.X(-1.5),A.r.h); ctx.restore();
       A.frame("x","",{yAxisAt:0,xt:[[0,"0"],[2,"2"],[4,"4"],[6,"6"],[8,"8"]],yt:[[1,"1"]]});
-      A.text(-0.75,1.07,"normal",C.muted,"center"); A.text(4,1.07,"superconductor",C.muted,"center");
+      A.text(tall?-1.4:-0.75,tall?1.31:1.07,"normal",C.muted,tall?"left":"center"); A.text(4.4,tall?1.31:1.07,"superconductor",C.muted,"center");
       const B=x=>x<0?1:Math.exp(-x/lam), n=x=>x<0?0:Math.pow(Math.tanh(x/(Math.SQRT2*xi)),2);
       // shaded layer
       ctx.save(); const typeI=xi>lam; ctx.fillStyle=typeI?"rgba(176,58,46,0.18)":"rgba(46,139,87,0.20)"; ctx.beginPath();
       // region between the two curves
       const x1=Math.min(lam,xi), x2=Math.max(lam,xi); ctx.rect(A.X(x1),A.r.y,A.X(x2)-A.X(x1),A.r.h); ctx.fill(); ctx.restore();
-      A.text((x1+x2)/2,0.55,typeI?"field gone, nₛ not yet":"nₛ already, field still in",typeI?C.red:C.green,"center","12px system-ui, sans-serif");
+      A.text(tall?Math.max(2.2,(x1+x2)/2):(x1+x2)/2,tall?1.07:0.55,typeI?"field gone, nₛ not yet":"nₛ already, field still in",typeI?C.red:C.green,"center","12px system-ui, sans-serif");
       A.fn(B,C.blue,2.6,null,-1.5,8); A.fn(n,C.orange,2.6,null,-1.5,8);
       A.vline(lam,C.blue,[3,3]); A.vline(xi,C.orange,[3,3]); A.text(lam+0.05,0.05,"λ",C.blue); A.text(xi+0.05,0.12,"ξ",C.orange);
-      legend(ctx,A.r.x+A.r.w-240,A.r.y+30,[[C.blue,"B(x) / B₀"],[C.orange,"nₛ(x) / nₛ(∞)"]]);
+      legend(ctx,A.r.x+A.r.w-(tall?120:190),A.Y(0.55),[[C.blue,"B(x) / B₀"],[C.orange,"nₛ(x) / nₛ(∞)"]]);
       const k=lam/xi;
       out.innerHTML= Math.abs(k-1/Math.SQRT2)<0.01 ? `κ = λ/ξ = <b>${fmt(k,3)}</b> ≈ 1/√2: exactly at the border between type I and type II (zero interface energy).` : `κ = λ/ξ = <b>${fmt(k,2)}</b> → ${k<1/Math.SQRT2?'<b style="color:#b03a2e">type I</b> (κ &lt; 1/√2): positive interface energy, the field is either fully expelled or the sample goes normal':'<b style="color:#2e8b57">type II</b> (κ &gt; 1/√2): negative interface energy, above B<sub>c1</sub> the field enters as vortices'}.`;
     }
@@ -481,11 +482,11 @@ SIMS.push({id:"landau", ch:"12", title:"Landau theory of a second-order transiti
           `$S$ is continuous at $T_c$ with a kink; $C$ jumps by $\\Delta C=a^2/2bT_c$: the signature of a second-order transition (no latent heat).`],
   mount(box){
     let tau=-0.5, side=1; const ctl=h("div","ctl");
-    const st=canvas(box,0.5,draw); box.appendChild(ctl);
+    const st=canvas(box,0.5,draw,1.45); box.appendChild(ctl);
     slider(ctl,{label:"τ = (T − T<sub>c</sub>)/T<sub>c</sub>",min:-1,max:0.6,step:0.005,value:tau},v=>{tau=v; st.redraw();});
     const row=h("div","row"); ctl.appendChild(row); button(row,"Choose the other minimum",()=>{ side=-side; st.redraw(); });
     const out=readout(ctl);
-    function draw(){ const {ctx,w,h:H}=st; const W1=w*0.5;
+    function draw(){ const {ctx,w,tall}=st; const W1=tall?w:w*0.5, H=tall?st.h*0.46:st.h, y1=tall?H:0;
       const F=e=>tau*e*e/2+Math.pow(e,4)/4; const eq=tau<0?Math.sqrt(-tau):0;
       const A=Ax(ctx,{x:40,y:16,w:W1-56,h:H-48},[-1.4,1.4],[-0.3,0.45]);
       A.frame("η","F − F₀",{yAxisAt:0,xAxisAt:0,xt:[[-1,"−1"],[1,"1"]],yt:[]});
@@ -493,9 +494,9 @@ SIMS.push({id:"landau", ch:"12", title:"Landau theory of a second-order transiti
       A.dot(side*eq,F(eq)+0.015,C.red,8);
       if(eq>0){ A.vline(eq,"#c9c2b4"); A.vline(-eq,"#c9c2b4"); }
       // right: three small plots vs T/Tc
-      const T=1+tau, x0=W1+30, ww=w-x0-16, hh=(H-60)/3;
+      const T=1+tau, x0=tall?30:W1+30, ww=w-x0-16, hh=((tall?st.h-H:H)-60)/3;
       const plots=[["ηeq",t=>t<1?Math.sqrt(1-t):0,[0,1.5],C.purple],["S − S₀",t=>t<1?(t-1)/2:0,[-0.9,0.2],C.green],["C",t=>t<1?t/2:0,[-0.05,0.7],C.orange]];
-      plots.forEach(([lab,f,yr,col],i)=>{ const B=Ax(ctx,{x:x0,y:14+i*(hh+14),w:ww,h:hh},[0,1.6],yr);
+      plots.forEach(([lab,f,yr,col],i)=>{ const B=Ax(ctx,{x:x0,y:y1+14+i*(hh+14),w:ww,h:hh},[0,1.6],yr);
         B.frame(i===2?"T / Tc":"",lab,{xAxisAt:yr[0]<0&&yr[1]>0?0:yr[0],xt:i===2?[[1,"1"]]:[],yt:[]});
         B.fn(f,col,2.4,null,0,0.9999); B.fn(f,col,2.4,null,1.0001,1.6); B.vline(1,"#c9c2b4"); B.vline(T,C.red); });
       out.innerHTML = tau<0? `T &lt; T<sub>c</sub>: two minima at η = ±${fmt(eq,3)} = ±√(−aτ/b); F<sub>eq</sub> − F₀ = ${fmt(-tau*tau/4,3)} = −a²τ²/4b` : `T ≥ T<sub>c</sub>: single minimum at η = 0 (disordered phase)`;
@@ -507,10 +508,12 @@ const byId = Object.fromEntries(SIMS.map(s=>[s.id,s]));
 function mount(id, el, renderMath){
   const s=byId[id]; if(!s){ el.textContent="Unknown simulation"; return; }
   el.innerHTML=""; el.classList.add("sim");
-  el.appendChild(h("p","sim-intro",s.intro));
+  const tall=window.innerWidth<560&&["stats","lattice2d","tb","landau"].includes(s.id); // panels one above the other
+  const say=t=>tall?t.replace(/\bLeft\b/g,"Top").replace(/\bRight\b/g,"Bottom").replace(/\(left\)/g,"(top)").replace(/\(right\)/g,"(bottom)"):t;
+  el.appendChild(h("p","sim-intro",say(s.intro)));
   const stage=h("div","sim-stage"); el.appendChild(stage);
   s.mount(stage);
-  const nb=h("div","sim-notice"); nb.innerHTML="<h4>What to notice</h4><ul>"+s.notice.map(x=>"<li>"+x+"</li>").join("")+"</ul>"; el.appendChild(nb);
+  const nb=h("div","sim-notice"); nb.innerHTML="<h4>What to notice</h4><ul>"+s.notice.map(x=>"<li>"+say(x)+"</li>").join("")+"</ul>"; el.appendChild(nb);
   renderMath&&renderMath(el.querySelector(".sim-intro")); renderMath&&renderMath(nb);
   el.querySelectorAll(".sl-l").forEach(x=>{});
 }

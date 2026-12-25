@@ -20,6 +20,7 @@ window.COURSES = [
     art:"lambert", palette:{ground:"#FFB000", on:"#231300", second:"#F2541B", third:"#FFF3D6", accent:"#8F4B00", accentDark:"#FFC24A", tint:"#FCF3DF", night:"#2A1700", nightCard:"#402505"},
     globals:{data:"PRT_DATA", drill:"PRT_DRILL", lab:"PRT_LAB", book:"PRT_BOOK", exer:"PRT_EXER"},
     bookPages:"pages",                    // the study book is made of page images, packed one file per chapter
+    extra:{file:"electronics.js", global:"PRT_ELEC", name:"Electronics from zero", desc:"An extra section, from Ohm's law to the lock-in"},   // a second book in its own section, outside the exam statistics
     exam:"1 exercise and 1 theory question, out of 30",
     keys:{progress:"prt-trainer-v1", sync:"prt-sync-v1", exam:"prt-exam-v1"},
     gist:{file:"prt-progress.json", desc:"Radiometry Trainer progress (synced by the app, do not edit)"} }

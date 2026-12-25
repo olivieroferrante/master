@@ -23,6 +23,7 @@ const ICONS = {
   search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
   gear:'<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
   book:'<path d="M12 6.5C10 5 7 4.500 4 4.500v13.500c3 0 6 .5 8 2 2-1.500 5-2 8-2V4.500c-3 0-6 .5-8 2zM12 6.500V20"/>',
+  circuit:'<path d="M2 12h4l1.500-4 3 8 3-8 3 8 1.500-4h4"/>',
   lab:'<path d="M3 12c2-8 4-8 6 0s4 8 6 0 4-8 6 0"/>',
   formulas:'<path d="M17 5H7l6 7-6 7h10"/>',
   drill:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
@@ -34,6 +35,11 @@ const ICONS = {
   build:'<path d="M4 19h16M4 14h11M4 9h6M17 3v8m0 0 3-3m-3 3-3-3"/>',
   exam:'<circle cx="12" cy="13.500" r="7"/><path d="M12 9.500v4l2.500 2M9.500 3h5"/>',
   bank:'<path d="M5 4h14v16H5zM8.500 8.500h7M8.500 12h7M8.500 15.500h4"/>',
+  match:'<path d="M4 5h7v5H4zM13 14h7v5h-7zM11 7.500h5.500V14"/>',
+  mark:'<path d="M6.500 4h11v16L12 15.500 6.500 20z"/>',
+  stats:'<path d="M4 20h16M6.500 20v-7M12 20V5M17.500 20v-10"/>',
+  undo:'<path d="M9 5 4.500 9.500 9 14M5 9.500h9a5 5 0 0 1 0 10h-3"/>',
+  keys:'<path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8"/>',
   back:'<path d="M14.500 5 8 12l6.500 7"/>', next:'<path d="M9.500 5 16 12l-6.500 7"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>', check:'<path d="m5 12.500 4.500 4.500L19 7"/>',
   learn:'<path d="M12 6.500C10 5 7 4.500 4 4.500v13.500c3 0 6 .5 8 2 2-1.500 5-2 8-2V4.500c-3 0-6 .5-8 2zM12 6.500V20"/>',
@@ -42,7 +48,7 @@ const ICONS = {
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||""}</svg>`;
 
 // ---------- progress of a course ----------
-function blankState(){ return {mcq:{}, tf:{}, flash:{}, fdue:{}, bank:{}, wrong:{}, best:{lightning:0}, exams:[], skipStat:false, drill:{}, order:{}, days:{}, ft:{}, bt:{}, num:{}, exb:{}, xopt:{tab:"num"},
+function blankState(){ return {mcq:{}, tf:{}, flash:{}, fdue:{}, bank:{}, wrong:{}, best:{lightning:0}, exams:[], skipStat:false, drill:{}, order:{}, days:{}, ft:{}, bt:{}, num:{}, exb:{}, saved:{}, notes:{}, read:{}, xopt:{tab:"num"},
   ts:0, epoch:0, dopt:{n:20, kinds:["S","D","C","L","E"], star:false}}; }
 const progressOf = c => Object.assign(blankState(), load(c.keys.progress, {}));
 const dueCount = s => { const e=endOfToday(); return Object.values(s.drill||{}).filter(r=>r&&r.due<=e).length; };
@@ -57,7 +63,7 @@ function mergeState(a, b){
   ["sel","skipStat","dopt","xopt","seenTopics","bookAt"].forEach(k=>{ if(newer[k]!==undefined) m[k]=newer[k]; });
   const pick = (x, y, better) => { const o = Object.assign({}, x||{}); for(const id in (y||{})) if(!(id in o) || better(y[id], o[id])) o[id] = y[id]; return o; };
   const byT = (u,v) => ((u&&u.t)||0) > ((v&&v.t)||0) || (((u&&u.t)||0) === ((v&&v.t)||0) && ((u&&(u.seen||u.plays))||0) > ((v&&(v.seen||v.plays))||0));
-  ["mcq","tf","order","num","exb"].forEach(k=>{ m[k]=pick(a[k], b[k], byT); });
+  ["mcq","tf","order","num","exb","saved","notes","read"].forEach(k=>{ m[k]=pick(a[k], b[k], byT); });
   m.drill = pick(a.drill, b.drill, (u,v)=>(u.last||0) > (v.last||0));
   const byClock = (st, ts, ids) => { const o={}; ids.forEach(id=>{ const ta=(a[ts]||{})[id]||0, tb=(b[ts]||{})[id]||0;
       const src = tb>ta ? b : ta>tb ? a : (id in (a[st]||{}) ? a : b); if(id in (src[st]||{})) o[id]=src[st][id]; }); return o; };
@@ -67,6 +73,7 @@ function mergeState(a, b){
   const seen = new Set((a.exams||[]).map(e=>e.d)); m.exams = (a.exams||[]).concat((b.exams||[]).filter(e=>!seen.has(e.d))).sort((x,y)=>x.d-y.d);
   m.days = Object.assign({}, a.days); for(const k in (b.days||{})) m.days[k] = Math.max(m.days[k]||0, b.days[k]);
   m.best = {lightning: Math.max((a.best||{}).lightning||0, (b.best||{}).lightning||0)};
+  const mt = [(a.best||{}).match, (b.best||{}).match].filter(Boolean); if(mt.length) m.best.match = Math.min(...mt);      // Match: the shortest time
   m.wrong = {}; [m.mcq, m.tf].forEach(st=>{ for(const id in st) if(st[id] && st[id].last===false) m.wrong[id]=1; });
   m.ts = Math.max(a.ts||0, b.ts||0);
   return m;

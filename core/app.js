@@ -1,5 +1,6 @@
 /* The course page: one engine for every course.
-   Content comes from the course folder (data.js, drill.js, book.js, lab.js, exer.js), the exam from exam.js. */
+   Content comes from the course folder (data.js, drill.js, book.js, lab.js, exer.js, mocks.js), the exam from exam.js.
+   Match, Progress, saved items and notes are in plus.js. */
 "use strict";
 const C = courseById[document.documentElement.dataset.course], G = C.globals;
 const D = window[G.data], DR = window[G.drill] || {items:[], macros:{}}, LAB = window[G.lab] || null, XR = G.exer ? window[G.exer] : null;
@@ -12,22 +13,22 @@ put("master-last", C.id);
 
 // ---------- the frame of the page ----------
 const MODES = {
-  home:["Today","home"], book:["Book","book","Every chapter, equation and figure"], lab:["Lab","lab",`${LAB?LAB.sims.length:0} simulations to play with`], formulas:["Formulas","formulas",`${D.formulas.length} results, shown or hidden`],
-  drill:["Drill","drill",`${DR.items.length} prompts, repeated at the right time`], exer:["Exercises","exer",XR?`${XR.gens.length} types with new numbers every time`:""], review:["Mistakes","review","What you answered wrong, to fix"],
-  quiz:["Quiz","quiz",`${D.mcq.length} questions with four answers`], flash:["Cards","flash",`${D.flash.length} short cards`], lightning:["Lightning","lightning","True or false in 60 seconds"], build:["Build","build",`${DR.items.filter(x=>x.o).length} derivations to put in order`],
-  exam:["Exam simulation","exam",C.exam], bank:["Question bank","bank","The official questions, with answers"] };
-const GROUPS = [["learn","Learn",["book","lab","formulas"]],["train","Train",["drill",...(XR?["exer"]:[]),"review"]],["play","Play",["lightning","flash","quiz","build"]],["examg","Exam",["exam","bank"]]];
+  home:["Today","home"], book:["Book","book","Every chapter, equation and figure"], lab:["Lab","lab",`${LAB?LAB.sims.length:0} simulations to play with`], formulas:["Formulas","formulas",`${D.formulas.length} results, shown or hidden`], elec:C.extra?[C.extra.name,"circuit",C.extra.desc]:null,
+  drill:["Drill","drill",`${DR.items.length} prompts, repeated at the right time`], exer:["Exercises","exer",XR?`${XR.gens.length} types with new numbers every time`:""], review:["Mistakes","review","What you answered wrong, to fix"], saved:["Saved and notes","mark","What you want to see again, and your notes"],
+  quiz:["Quiz","quiz",`${D.mcq.length} questions with four answers`], flash:["Cards","flash",`${D.flash.length} short cards`], lightning:["Lightning","lightning","True or false in 60 seconds"], build:["Build","build",`${DR.items.filter(x=>x.o).length} derivations to put in order`], match:["Match","match",`${(D.match||[]).length} formulas and their names, against the clock`],
+  exam:["Exam simulation","exam",C.exam], bank:["Question bank","bank","The official questions, with answers"], stats:["Progress","stats","Weak topics, reviews to come, past simulations"] };
+const GROUPS = [["learn","Learn",["book","lab","formulas",...(C.extra?["elec"]:[])]],["train","Train",["drill",...(XR?["exer"]:[]),"review","saved"]],["play","Play",["lightning","match","flash","quiz","build"]],["examg","Exam",["exam","bank","stats"]]];
 const groupOf = v => (GROUPS.find(g=>g[2].includes(v))||["home"])[0];
 document.documentElement.style.cssText += ";"+paletteVars(C.palette);
 $("#shell").innerHTML = `<a class="skip" href="#app">Skip to content</a>
 <aside class="rail"><a class="rback" href="../index.html">${ic("back")}All courses</a><a class="rtitle" href="#home">${esc(C.name)}</a>
   <nav aria-label="Course"><a href="#home" data-v="home">${ic("home")}Today</a>${GROUPS.map(g=>`<h2>${g[1]}</h2>${g[2].map(m=>`<a href="#${m}" data-v="${m}">${ic(MODES[m][1])}${MODES[m][0]}<b class="pill" data-n="${m}"></b></a>`).join("")}`).join("")}</nav>
-  <div class="rfoot"><button type="button" data-search>${ic("search")}Search</button><a href="../index.html#settings">${ic("gear")}<span>Settings<small class="syncst"></small></span></a></div></aside>
+  <div class="rfoot"><button type="button" data-search>${ic("search")}Search</button><button type="button" id="keysb">${ic("keys")}Keys</button><a href="../index.html#settings">${ic("gear")}<span>Settings<small class="syncst"></small></span></a></div></aside>
 <header class="cbar"><a class="iconbtn" href="../index.html" aria-label="All courses">${ic("back")}</a><a class="ctitle" href="#home">${esc(C.name)}</a><button type="button" class="iconbtn" data-search aria-label="Search">${ic("search")}</button></header>
 <main id="app" tabindex="-1"></main>
 <div id="group" hidden></div>
 <nav class="tabs" aria-label="Course"><a href="#home" data-g="home">${ic("home")}<span>Today</span></a>${GROUPS.map(g=>`<button type="button" data-g="${g[0]}" aria-expanded="false">${ic(g[0]==="examg"?"exam":g[0])}<span>${g[1]}</span><b class="pill" data-gn="${g[0]}"></b></button>`).join("")}</nav>`;
-const app = $("#app");
+const app = $("#app"); $("#keysb").onclick=()=>openKeys();
 function closeGroup(){ const g=$("#group"); g.hidden=true; $$(".tabs button").forEach(b=>b.setAttribute("aria-expanded","false")); }
 $$(".tabs button").forEach(b=>b.onclick=()=>{ const g=$("#group"), was=b.getAttribute("aria-expanded")==="true"; closeGroup(); if(was) return; const d=GROUPS.find(x=>x[0]===b.dataset.g);
   g.innerHTML=`<div class="gback"></div><div class="gpanel" role="dialog" aria-label="${d[1]}">${d[2].map(m=>`<a href="#${m}">${ic(MODES[m][1])}<span><b>${MODES[m][0]}</b><small>${MODES[m][2]}</small></span></a>`).join("")}</div>`; g.hidden=false; b.setAttribute("aria-expanded","true"); $(".gback",g).onclick=closeGroup;
@@ -63,7 +64,7 @@ const kindTag = k => `<span class="ktag">${KINDS[k]}</span>`;
 const star = s => s ? `<span class="star" title="Close to the exam">★</span>` : "";
 const tname = x => esc(topicById[x.t]?topicById[x.t].name:x.t);
 // top line of every session: stop, progress, position
-const shead = (pos, pct, exit) => `<div class="shead"><button type="button" class="iconbtn" data-exit="${exit}" aria-label="Stop">${ic("close")}</button><div class="pbar"><i style="width:${pct}%"></i></div><span class="pos">${pos}</span></div>`;
+const shead = (pos, pct, exit, extra) => `<div class="shead"><button type="button" class="iconbtn" data-exit="${exit}" aria-label="Stop">${ic("close")}</button><div class="pbar"><i style="width:${pct}%"></i></div>${extra||""}<span class="pos">${pos}</span></div>`;
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-exit]"); if(b){ const h="#"+b.dataset.exit; DS=null; if(location.hash===h) route(); else location.hash=h; } const t=e.target.closest("[data-tools]"); if(t){ e.preventDefault(); openTools(); } });
 const toolsBtn = () => typeof openTools==="function" ? `<button class="btn sm" type="button" data-tools>${ic("tools")}Constants and calculator</button>` : "";
 const again = (id, fn) => { const b=$("#"+id); if(b) b.onclick=e=>{ e.preventDefault(); fn(); }; };
@@ -101,13 +102,14 @@ function viewHome(){
     <div class="homegrid"><section><div class="hrow"><h2>Topics</h2><div class="row"><button class="btn sm" id="all">Tick all</button><button class="btn sm" id="none">Untick all</button></div></div><p class="note">Study, games and exercises use only the ticked topics.</p>
         <ul class="topics">${D.topics.map(t=>{ const on=S.sel.includes(t.id), m=Math.round(topicMastery(t.id)*100); return `<li class="${on?"":"off"}"><label><input type="checkbox" data-t="${t.id}" ${on?"checked":""}><span><b>${esc(t.name)}</b><small>${esc(t.ch)}</small></span></label><span class="tbar" role="img" aria-label="${m}% learned"><i style="width:${m}%"></i></span><em>${m}%</em></li>`; }).join("")}</ul></section>
       <section class="side"><h2>How it is going</h2><dl class="facts">${facts.map(f=>`<div><dt>${f[0]}${f[1]!=null?`<small> of ${f[1]}</small>`:""}</dt><dd>${f[2]}</dd></div>`).join("")}</dl>
-        <h2>The exam</h2><p>${typeof EXAM_LEAD==="string"?EXAM_LEAD:esc(C.exam)}</p>
-        <h2>Next</h2><ul class="next">${S.bookAt?`<li><a href="#book/${encodeURIComponent(S.bookAt.ch)}${S.bookAt.id?"/"+encodeURIComponent(S.bookAt.id):""}">Read on: ${esc(S.bookAt.t||"the book")}</a></li>`:`<li><a href="#book">Open the book</a></li>`}${wr?`<li><a href="#review">Fix ${plural(wr,"mistake")}</a></li>`:""}${XR?`<li><a href="#exer">Do an exercise with new numbers</a></li>`:""}<li><a href="#lightning/go">Play Lightning for 60 seconds</a></li></ul>
+        <p class="note"><a href="#stats">See all your progress</a></p>
+        <h2>The exam</h2>${paceText()}<p>${typeof EXAM_LEAD==="string"?EXAM_LEAD:esc(C.exam)}</p>
+        <h2>Next</h2><ul class="next">${S.bookAt?`<li><a href="#book/${encodeURIComponent(S.bookAt.ch)}${S.bookAt.id?"/"+encodeURIComponent(S.bookAt.id):""}">Read on: ${esc(S.bookAt.t||"the book")}</a></li>`:`<li><a href="#book">Open the book</a></li>`}${wr?`<li><a href="#review">Fix ${plural(wr,"mistake")}</a></li>`:""}${XR?`<li><a href="#exer">Do an exercise with new numbers</a></li>`:""}<li><a href="#lightning/go">Play Lightning for 60 seconds</a></li>${savedKeys().length?`<li><a href="#saved">Look at the ${plural(savedKeys().length,"thing")} you saved</a></li>`:""}</ul>
         <p class="note foot">${syncOn()?`<span class="syncst"></span>`:`Progress is only on this device. <a href="../index.html#settings">Sync it with your other devices</a>`}<br><button type="button" class="link" id="reset">Erase the progress of this course</button></p></section></div>`);
   const cv=$(".chead .art"), h=$(".chead"); headArt=ART.mount(cv,C.art,C.palette,{host:h, zone:H=>innerWidth<=860?[$(".ctit").offsetTop+$(".ctit").offsetHeight, H-$(".cfoot").offsetHeight]:[0, H-$(".cfoot").offsetHeight]});
   $$("[data-t]",app).forEach(i=>i.onchange=()=>{ const id=i.dataset.t; S.sel=i.checked?S.sel.concat(id):S.sel.filter(x=>x!==id); save(); i.closest("li").classList.toggle("off",!i.checked); });
   $("#all").onclick=()=>{ S.sel=D.topics.map(t=>t.id); save(); viewHome(); }; $("#none").onclick=()=>{ S.sel=[]; save(); $$("[data-t]",app).forEach(i=>{ i.checked=false; i.closest("li").classList.add("off"); }); toast("Tick the topics you want. With none ticked, all of them are used."); };
-  $("#reset").onclick=()=>{ if(confirm(`Erase all the progress of ${C.name}${syncOn()?" on every synced device":""}? The other courses are not touched. This can't be undone.`)){ S=blank(); S.seenTopics=D.topics.map(t=>t.id); S.epoch=Date.now(); save(); route(); } };
+  $("#reset").onclick=()=>{ if(confirm(`Erase all the progress of ${C.name}${syncOn()?" on every synced device":""}? The other courses are not touched. This can't be undone.`)){ S=blank(); S.seenTopics=D.topics.map(t=>t.id); S.epoch=Date.now(); put(KEY+"-elec",null); save(); route(); } };
   syncLabel();
 }
 function viewToday(){ history.replaceState(null,"","#drill"); cur="drill"; const s=buildDrillSession(); if(s.length) startDrill(s,"Today"); else { toast("Nothing is due and nothing is new on your ticked topics."); viewDrill(); } }
@@ -136,20 +138,24 @@ function startDrill(items, label){ DS={items:items.slice(), i:0, label:label||"S
 const HINT = {S:"Say it out loud, in full sentences, as if to a friend. Stop where you hesitate.", D:"Write the derivation on paper from the start, without looking.", C:"Answer in one or two sentences, with the number or the reason.", L:"Say the link in a few sentences: what is the same, what is different.", E:"Say or write the plan of the answer: the points, the sketches, the key formulas."};
 function showDrill(revealed){
   const x=DS.items[DS.i]; if(!x) return drillEnd(); const r=S.drill[x.id], box=r?r.b:0;
-  render(`${shead(`${DS.i+1} / ${DS.items.length}`, 100*DS.i/DS.items.length, "drill")}
-    <article class="work drillcard"><p class="where">${kindTag(x.k)} ${star(x.s)} <span>${tname(x)}</span></p><div class="question">${x.q}</div>
-      ${revealed?`${DS.att?`<details class="scratch" open><summary>Your attempt</summary><div class="att">${esc(DS.att)}</div></details>`:""}<div class="dans">${x.a}</div>${drillExtras(x)}<p class="dsec">${esc(x.id)}, ${x.sec}</p>`
+  render(`${shead(`${DS.i+1} / ${DS.items.length}`, 100*DS.i/DS.items.length, "drill", DS.last&&!revealed?undoBtn:"")}
+    <article class="work drillcard"><p class="where">${kindTag(x.k)} ${star(x.s)} <span>${tname(x)}</span>${saveBtn("d:"+x.id)}</p><div class="question">${x.q}</div>
+      ${revealed?`${DS.att?`<details class="scratch" open><summary>Your attempt</summary><div class="att">${esc(DS.att)}</div></details>`:""}<div class="dans">${x.a}</div>${drillExtras(x)}${noteBox("d:"+x.id)}<p class="dsec">${esc(x.id)}, ${x.sec}</p>`
         :`<p class="note">${HINT[x.k]}</p><details class="scratch"><summary>Write your attempt here</summary><textarea class="notes" id="att" placeholder="Your answer, or the outline of the derivation">${esc(DS.att||"")}</textarea></details>`}</article>
     <div class="actions ${revealed?"rates":""}">${revealed?[0,1,2,3].map(k=>`<button type="button" class="rate r${k}" data-r="${k}"><b>${["Again","Hard","Good","Easy"][k]}</b><small>${fmtDays(interval(box,k))}</small></button>`).join("") : `<button class="btn" id="skipd">Skip</button><button class="btn primary" id="show">Show the answer</button>`}</div>
     <p class="keys">${revealed?"Keys 1 to 4 rate the answer":"Space shows the answer"}</p>`, "work");
+  if($("#undo")) $("#undo").onclick=undoD;
   if(revealed) $$(".rate").forEach(b=>b.onclick=()=>rateD(+b.dataset.r));
-  else { $("#show").onclick=()=>{ const a=$("#att"); DS.att=a?a.value:""; showDrill(true); }; $("#skipd").onclick=()=>{ DS.att=""; DS.i++; showDrill(false); }; }
+  else { $("#show").onclick=()=>{ const a=$("#att"); DS.att=a?a.value:""; showDrill(true); }; $("#skipd").onclick=()=>{ DS.att=""; DS.last=null; DS.i++; showDrill(false); }; }
 }
-function rateD(r){ const x=DS.items[DS.i]; rateDrill(x.id,r); DS.counts[r]++; if(r===0 && !DS.requeued[x.id]){ DS.requeued[x.id]=1; DS.items.push(x); } DS.att=""; DS.i++; showDrill(false); }
+const undoBtn = `<button type="button" class="iconbtn" id="undo" aria-label="Undo the last rating" title="Undo the last rating (U)">${ic("undo")}</button>`;
+// go back to the prompt before, as it was before the rating
+function undoD(){ const u=DS&&DS.last; if(!u) return; if(u.old) S.drill[u.id]=Object.assign({},u.old,{last:Date.now()}); else delete S.drill[u.id]; const k=today(); if(S.days[k]) S.days[k]--; DS.counts[u.r]--; if(u.added){ DS.items.pop(); delete DS.requeued[u.id]; } DS.i=u.i; DS.att=u.att; DS.last=null; save(); showDrill(true); toast("Rate it again."); }
+function rateD(r){ const x=DS.items[DS.i]; DS.last={id:x.id,r,i:DS.i,att:DS.att||"",added:r===0&&!DS.requeued[x.id],old:S.drill[x.id]?Object.assign({},S.drill[x.id]):null}; rateDrill(x.id,r); DS.counts[r]++; if(r===0 && !DS.requeued[x.id]){ DS.requeued[x.id]=1; DS.items.push(x); } DS.att=""; DS.i++; showDrill(false); }
 function drillEnd(){
   const c=DS.counts, tot=c.reduce((a,b)=>a+b,0), mins=Math.max(1,Math.round((Date.now()-DS.t0)/60000)), e=endOfToday(), tm=DR.items.filter(x=>S.drill[x.id]&&S.drill[x.id].due<=e+DAY&&S.drill[x.id].due>e).length;
-  render(doneCard(c[2]+c[3], tot, tot?"Session done":"Nothing rated", tot?`${c[3]} easy, ${c[2]} good, ${c[1]} hard, ${c[0]} to repeat, in ${plural(mins,"minute")}. Tomorrow ${tm===1?"1 prompt comes":tm+" prompts come"} back.`:"You skipped every prompt.", `<button class="btn primary" id="again">Another session</button><a class="btn" href="#build/go">Build a derivation</a><a class="btn" href="#home">Today</a>`));
-  again("again",()=>{ const s=buildDrillSession(); if(s.length) startDrill(s); else viewDrill(); });
+  render(doneCard(c[2]+c[3], tot, tot?"Session done":"Nothing rated", tot?`${c[3]} easy, ${c[2]} good, ${c[1]} hard, ${c[0]} to repeat, in ${plural(mins,"minute")}. Tomorrow ${tm===1?"1 prompt comes":tm+" prompts come"} back.`:"You skipped every prompt.", `<button class="btn primary" id="again">Another session</button><a class="btn" href="#build/go">Build a derivation</a>${DS.last?`<button class="btn" id="undo">Undo the last rating</button>`:""}<a class="btn" href="#home">Today</a>`));
+  if($("#undo")) $("#undo").onclick=undoD; again("again",()=>{ const s=buildDrillSession(); if(s.length) startDrill(s); else viewDrill(); });
 }
 
 // ---------- BUILD: put the steps in order ----------
@@ -192,14 +198,14 @@ function viewQuiz(args){
 function startQuiz(items, label){ Q={items,i:0,score:0,answered:false,wrong:[],label:label||"Quiz"}; showQ(); }
 function showQ(){
   const x=Q.items[Q.i]; if(!x) return quizEnd(); Q.answered=false;
-  render(`${shead(`${Q.i+1} / ${Q.items.length}`, 100*Q.i/Q.items.length, cur)}<article class="work"><p class="where"><span>${tname(x)}</span></p><div class="question">${tx(x.q)}</div>
+  render(`${shead(`${Q.i+1} / ${Q.items.length}`, 100*Q.i/Q.items.length, cur)}<article class="work"><p class="where"><span>${tname(x)}</span>${saveBtn("q:"+x.id)}</p><div class="question">${tx(x.q)}</div>
     <div class="opts">${shuffle([0,1,2,3]).map((o,k)=>`<button type="button" class="opt" data-o="${o}"><i>${k+1}</i><span>${tx(x.o[o])}</span></button>`).join("")}</div><div id="fb" aria-live="polite"></div></article>
     <div class="actions"><button class="btn" id="skip">Skip</button><button class="btn primary" id="next" hidden>Next</button></div>`, "work");
   $$(".opt").forEach(b=>b.onclick=()=>answerQ(+b.dataset.o)); $("#skip").onclick=$("#next").onclick=()=>{ Q.i++; showQ(); };
 }
 function answerQ(o){ if(Q.answered) return; Q.answered=true; const x=Q.items[Q.i], ok=o===0; if(ok) Q.score++; else Q.wrong.push(x); record("mcq",x.id,ok);
   $$(".opt").forEach(b=>{ b.disabled=true; const k=+b.dataset.o; if(k===0) b.classList.add("right"); else if(k===o) b.classList.add("wrong"); });
-  const fb=$("#fb"); fb.innerHTML=`<div class="explain ${ok?"good":"bad"}"><b class="v">${ok?"Right.":"Not this one. The right answer is green."}</b>${tx(x.e)}</div>`; math(fb); $("#skip").hidden=true; const n=$("#next"); n.hidden=false; if(FOCUSABLE) n.focus({preventScroll:true}); fb.scrollIntoView({block:"nearest",behavior:"smooth"}); }
+  const fb=$("#fb"); fb.innerHTML=`<div class="explain ${ok?"good":"bad"}"><b class="v">${ok?"Right.":"Not this one. The right answer is green."}</b>${tx(x.e)}</div>${noteBox("q:"+x.id)}`; math(fb); $("#skip").hidden=true; const n=$("#next"); n.hidden=false; if(FOCUSABLE) n.focus({preventScroll:true}); fb.scrollIntoView({block:"nearest",behavior:"smooth"}); }
 const missed = l => l.length?`<h2 class="sech">What you missed</h2><div class="mist">${l.join("")}</div>`:"";
 const mQ = x => `<div class="mistake"><small>${tname(x)}</small><div class="q">${tx(x.q)}</div><div class="a">${tx(x.o[0])}</div><div class="e">${tx(x.e)}</div></div>`;
 const mT = x => `<div class="mistake"><small>${tname(x)}</small><div class="q">${tx(x.s)}</div><div class="a">${x.v?"True":"False"}</div><div class="e">${tx(x.e)}</div></div>`;
@@ -214,9 +220,9 @@ function viewFlash(){
 }
 function showF(rev){
   const x=F.items[F.i]; if(!x){ render(doneCard(F.got, F.items.length, "Cards done", "Cards you knew come back after 1, 2, 4, 8 and 16 days. The others come back tomorrow.", `<button class="btn primary" id="again">More cards</button><a class="btn" href="#home">Today</a>`)); again("again",viewFlash); return; }
-  render(`${shead(`${F.i+1} / ${F.items.length}`, 100*F.i/F.items.length, "home")}<div class="fwrap"><div class="fcard ${rev?"turned":""}" id="fc" ${rev?"":`role="button" tabindex="0" aria-label="Turn the card"`}><p class="where"><span>${tname(x)}</span></p><div class="question">${tx(x.q)}</div>${rev?`<div class="fans">${tx(x.a)}</div>`:`<p class="note turn">Say the answer, then tap to turn</p>`}<span class="stamp yes">Knew it</span><span class="stamp no">Missed it</span></div></div>
+  render(`${shead(`${F.i+1} / ${F.items.length}`, 100*F.i/F.items.length, "home")}<div class="fwrap"><div class="fcard ${rev?"turned":""}" id="fc" ${rev?"":`role="button" tabindex="0" aria-label="Turn the card"`}><p class="where"><span>${tname(x)}</span>${saveBtn("f:"+x.id)}</p><div class="question">${tx(x.q)}</div>${rev?`<div class="fans">${tx(x.a)}</div>`:`<p class="note turn">Say the answer, then tap to turn</p>`}<span class="stamp yes">Knew it</span><span class="stamp no">Missed it</span></div></div>
     <div class="actions">${rev?`<button class="btn bad" id="miss">Missed it</button><button class="btn good" id="hit">Knew it</button>`:`<button class="btn primary" id="show">Turn the card</button>`}</div><p class="keys">${rev?"Left arrow: missed. Right arrow: knew it":"Space turns the card"}</p>`, "work");
-  F.revealed=rev; const c=$("#fc"); if(rev){ $("#miss").onclick=()=>fly(-1); $("#hit").onclick=()=>fly(1); swipe(c); } else { $("#show").onclick=()=>showF(true); c.onclick=e=>{ if(!e.target.closest("a")) showF(true); }; }
+  F.revealed=rev; const c=$("#fc"); if(rev){ $("#miss").onclick=()=>fly(-1); $("#hit").onclick=()=>fly(1); swipe(c); } else { $("#show").onclick=()=>showF(true); c.onclick=e=>{ if(!e.target.closest("a,[data-mk]")) showF(true); }; }
 }
 function fly(d){ const c=$("#fc"); if(!c||c.dataset.go) return; c.dataset.go=1; c.style.transition="transform .22s ease-in, opacity .22s"; c.style.transform=`translateX(${d*120}%) rotate(${d*9}deg)`; c.style.opacity=0; setTimeout(()=>rateF(d>0), matchMedia("(prefers-reduced-motion:reduce)").matches?0:200); }
 function swipe(c){ let x0=null,y0=0,dx=0,lock=0; c.addEventListener("pointerdown",e=>{ if(e.pointerType==="mouse"||e.target.closest("a,button")) return; x0=e.clientX; y0=e.clientY; dx=0; lock=0; c.style.transition="none"; });
@@ -279,8 +285,8 @@ function rateExb(id,r){ S.exb[id]={r,t:Date.now()}; tick(); save(); }
 const pager = (p,mid,n) => `<nav class="bnav" aria-label="Previous and next">${p?`<a class="btn sm" href="${p[0]}">${ic("back")}${p[1]}</a>`:"<span></span>"}<a class="btn sm" href="${mid[0]}">${mid[1]}</a>${n?`<a class="btn sm" href="${n[0]}">${n[1]}${ic("next")}</a>`:"<span></span>"}</nav>`;
 function showExb(id){
   const x=exById[id], z=secById[x.sec], i=D.ex.indexOf(x), nx=D.ex[i+1], pv=D.ex[i-1];
-  render(`${pager(pv&&["#exer/b/"+pv.id,pv.id],["#exer","All exercises"],nx&&["#exer/b/"+nx.id,nx.id])}<article class="work bookbody"><p class="where"><span class="ktag">${KN[x.k]}</span> <span>${z.id}, ${z.title}</span></p><h1 class="exh">${x.id} <span>${x.title}</span></h1><div class="exbody">${x.text}</div>
-      <details class="scratch"><summary>Hint: what you need</summary><div class="need">${x.need}</div></details><details class="sol" id="sd"><summary>Solution</summary><div class="dans">${x.sol}</div>${secExtras(["xsec:"+x.sec].concat(z.secs), x.figs)}</details><div class="extras">${toolsBtn()}</div></article><div id="rt"></div>`);
+  render(`${pager(pv&&["#exer/b/"+pv.id,pv.id],["#exer","All exercises"],nx&&["#exer/b/"+nx.id,nx.id])}<article class="work bookbody"><p class="where"><span class="ktag">${KN[x.k]}</span> <span>${z.id}, ${z.title}</span>${saveBtn("x:"+x.id)}</p><h1 class="exh">${x.id} <span>${x.title}</span></h1><div class="exbody">${x.text}</div>
+      <details class="scratch"><summary>Hint: what you need</summary><div class="need">${x.need}</div></details><details class="sol" id="sd"><summary>Solution</summary><div class="dans">${x.sol}</div>${secExtras(["xsec:"+x.sec].concat(z.secs), x.figs)}</details>${noteBox("x:"+x.id)}<div class="extras">${toolsBtn()}</div></article><div id="rt"></div>`);
   $("#sd").addEventListener("toggle",()=>{ if(!$("#sd").open||$("#rt").innerHTML) return; $("#rt").innerHTML=`<p class="note" style="margin:22px 0 8px">How did it go?</p><div class="actions rates three">${["Not yet","With help","Alone"].map((l,k)=>`<button type="button" class="rate r${[0,1,2][k]}" data-r="${k}"><b>${l}</b></button>`).join("")}</div>`;
     $$("#rt .rate").forEach(b=>b.onclick=()=>{ rateExb(id,+b.dataset.r); location.hash=nx?"#exer/b/"+nx.id:"#exer"; }); });
 }
@@ -301,10 +307,10 @@ function showR(){ const x=R.items[R.i]; if(!x){ render(doneCard(R.score,R.items.
 function viewFormulas(args){
   let only=false, hidden=false; const rich=!!(D.xsecs&&D.formulas[0]&&D.formulas[0].sec);
   const draw=()=>{ const groups=(rich?D.xsecs:D.topics).map(z=>[z,D.formulas.map((f,i)=>[f,i]).filter(([f])=>(rich?f.sec:f.t)===z.id&&(!only||f.k==="K"))]).filter(g=>g[1].length);
-    render(`<h1>Formulas</h1><p class="lead">${rich?`The ones with <span class="hk">♥</span> are to learn by heart. The others you can rebuild in a minute, as the note says.`:"The results worth knowing by heart: the exam is without notes."} Hide them, write each one, then tap to check.</p><div class="row stick"><button class="btn sm ${hidden?"primary":""}" id="hide" aria-pressed="${hidden}">${hidden?"Show the formulas":"Hide the formulas"}</button>${rich?`<button class="btn sm" id="only">${only?"Show all":"Only ♥"}</button>`:""}${toolsBtn()}</div>
+    render(`<h1>Formulas</h1><p class="lead">${rich?`The ones with <span class="hk">♥</span> are to learn by heart. The others you can rebuild in a minute, as the note says.`:"The results worth knowing by heart: the exam is without notes."} Hide them, write each one, then tap to check.</p><div class="row stick"><button class="btn sm ${hidden?"primary":""}" id="hide" aria-pressed="${hidden}">${hidden?"Show the formulas":"Hide the formulas"}</button>${rich?`<button class="btn sm" id="only">${only?"Show all":"Only ♥"}</button>`:""}<button class="btn sm" id="prt">Print</button><a class="btn sm" href="#match/go">Play Match</a>${toolsBtn()}</div>
       ${groups.map(([z,l])=>`<h2 class="sech">${rich?`<span>${z.id}</span> ${z.title}`:esc(z.name)}</h2><div class="fsheet ${hidden?"hid":""}">${l.map(([f,i])=>`<div class="formula" id="f-${i}"><div class="l">${rich?`${f.k==="K"?`<span class="hk">♥</span> `:""}${f.n}`:tx(f.l)}</div><div class="f" ${rich?"":`data-tex="${encodeURIComponent(f.f)}"`}>${rich?f.f:""}</div></div>`).join("")}</div>`).join("")}`);
     $$(".f[data-tex]").forEach(el=>katexBlock(el,decodeURIComponent(el.dataset.tex))); if(hidden) $$(".formula .f").forEach(el=>el.onclick=()=>el.classList.toggle("seen"));
-    $("#hide").onclick=()=>{ hidden=!hidden; draw(); }; if($("#only")) $("#only").onclick=()=>{ only=!only; draw(); }; };
+    $("#prt").onclick=()=>window.print(); $("#hide").onclick=()=>{ hidden=!hidden; draw(); }; if($("#only")) $("#only").onclick=()=>{ only=!only; draw(); }; };
   draw(); if(args&&args[0]!=null){ const e=$("#f-"+args[0]); if(e) requestAnimationFrame(()=>{ e.scrollIntoView({block:"center"}); e.classList.add("hl"); }); }
 }
 
@@ -321,7 +327,9 @@ function drillExtras(x){ return secExtras(x.secs, x.figs); }
 
 const scripts = {};
 const needScript = (src, ok) => ok() ? Promise.resolve(ok()) : (scripts[src] = scripts[src] || new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=()=>ok()?res(ok()):rej(new Error(src)); s.onerror=()=>{ delete scripts[src]; s.remove(); rej(new Error(src)); }; document.head.appendChild(s); }));
-let BOOK=null; const needBook = () => BOOK ? Promise.resolve(BOOK) : needScript("book.js",()=>window[G.book]).then(b=>BOOK=b);
+let BOOK=null; const needBook = () => BOOK ? Promise.resolve(BOOK) : needScript("book.js",()=>window[G.book]).then(b=>C.extra?needScript(C.extra.file,()=>window[C.extra.global]).then(x=>({...b, chapters:b.chapters.concat(x.chapters), where:{...b.where,...x.where}, links:x.links, extraOk:true})).catch(()=>b):b).then(b=>C.extra&&!b.extraOk?b:BOOK=b);
+// the chapters of the course, without those of the extra section
+const mainCh = b => b.chapters.filter(c=>!c.grp), extraCh = b => b.chapters.filter(c=>c.grp);
 // the PDFs are not on the site; page images are stored one file per chapter
 const bookHTML = h => h.replace(/\s*·?\s*<a href="pdf\/[^>]*>.*?<\/a>/g,"").replace(/<p class="note bsrc">\s*<\/p>/g,"").replace(/ src="study\/([^"]+)"/g,' data-pg="$1"');
 function loadPages(el){ $$("img[data-pg]",el).forEach(i=>{ const ch=i.dataset.pg.split("_")[0]; needScript(`${C.bookPages}/${ch}.js`,()=>window.PAGES&&window.PAGES[ch]).then(p=>{ i.src=p[i.dataset.pg]; i.removeAttribute("loading"); }).catch(()=>{ i.alt="This page is not saved on this device. Connect to the internet to see it."; }); }); }
@@ -332,15 +340,27 @@ function viewBook(args){
   if(args&&args[0]) return openChapter(args[0], args[1]?args[1]:null);
   render(`<h1>Book</h1><div id="btoc"><p class="note">Loading the book…</p></div>`);
   needBook().then(b=>{ const el=$("#btoc"); if(!el) return; el.innerHTML=(S.bookAt?`<p class="lead">You stopped at ${esc(S.bookAt.t||"")}.</p><p><a class="btn primary" href="#book/${encodeURIComponent(S.bookAt.ch)}${S.bookAt.id?"/"+encodeURIComponent(S.bookAt.id):""}">Read on</a></p>`:"")+
-    `<div class="toc">${b.chapters.map(ch=>`<details class="bch"><summary><span class="cn">${/^\d+$/.test(ch.n)?ch.n:esc(chName(ch))}</span><a href="#book/${encodeURIComponent(ch.id)}">${esc(ch.title)}</a></summary>${ch.secs.length?secList(ch):""}</details>`).join("")}</div>`; math(el); }).catch(()=>render(noBook));
+    tocHTML(mainCh(b))+(C.extra?`<p class="xlink"><a class="btn" href="#elec">${ic("circuit")}${esc(C.extra.name)}</a><span class="note">An extra section on the electronics behind the detectors.</span></p>`:""); math(el); }).catch(()=>render(noBook));
+}
+function tocHTML(l){ return `${l.some(c=>isRead(c.id))?`<p class="note">You have read ${l.filter(c=>isRead(c.id)).length} of ${l.length} parts.</p>`:""}<div class="toc">${l.map(ch=>`<details class="bch"><summary><span class="cn">${ch.num||(/^\d+$/.test(ch.n)?ch.n:esc(chName(ch)))}</span><a href="#book/${encodeURIComponent(ch.id)}">${esc(ch.title)}${isRead(ch.id)?`<span class="rdm">${ic("check")}<span class="vh"> Read</span></span>`:""}</a></summary>${ch.secs.length?secList(ch):""}</details>`).join("")}</div>`; }
+// the extra section: a second book with its own contents and its own reading place
+function viewElec(){
+  if(!C.extra){ location.hash="#home"; return; }
+  render(`<h1>${esc(C.extra.name)}</h1><div id="btoc"><p class="note">Loading…</p></div>`);
+  needBook().then(b=>{ const el=$("#btoc"); if(!el) return; const l=extraCh(b), at=load(KEY+"-elec",null); if(!l.length){ el.innerHTML=`<p class="lead">This section can't be loaded now. Check the connection and try again.</p>`; return; }
+    const go=(id,t)=>`<a href="#book/${id}">${t}</a>`;
+    el.innerHTML=`<p class="lead">The detector chapters use electronics without explaining it. Here it is from the beginning: what a voltage is, then op-amps, noise and the lock-in amplifier. It is outside the Radiometry programme, so nothing here counts in your statistics.</p>
+      ${at?`<p><a class="btn primary" href="#book/${at.ch}${at.id?"/"+encodeURIComponent(at.id):""}">Read on: ${esc(at.t)}</a></p>`:`<p><a class="btn primary" href="#book/e1">Start from zero</a></p>`}
+      <div class="bx bx-method"><div class="bt">Only what Radiometry needs</div><p>${go("e1","Voltage and current")}, ${go("e3","capacitors and time")}, <a class="xr" href="#b/e-sec:6.tia">the transimpedance amplifier</a>, ${go("e10","noise")}. In the other chapters, look at the boxes called “In Radiometry”.</p></div>
+      <div class="bx bx-aside"><div class="bt">For the Electronics course of the second semester</div><p>All of it, in order. The chapters follow the public slides of the course (096032): each one says to which lessons it belongs. The exam of 2025/26 was open book: the ${go("eA","formula sheet")} can be printed.</p></div>${tocHTML(l)}`; math(el); }).catch(()=>render(noBook));
 }
 function viewBookRef(args){ const label=args.join("/"); needBook().then(b=>{ const cid=b.where[label]; if(!cid){ location.hash="#book"; return; } openChapter(cid,"b-"+label,true); }).catch(()=>render(noBook)); }
 function openChapter(cid, anchor, flash){
-  needBook().then(b=>{ const i=b.chapters.findIndex(c=>c.id===cid); if(i<0){ location.hash="#book"; return; } const ch=b.chapters[i], p=b.chapters[i-1], n=b.chapters[i+1];
-    if(shownChapter!==cid){ const lk=c=>c&&["#book/"+encodeURIComponent(c.id), chName(c)||"Introduction"], nav=pager(lk(p),["#book","Contents"],lk(n));
-      render(`<div class="bookch">${nav}<p class="bchn">${esc(chName(ch))}</p><h1 class="bh1">${esc(ch.title)}</h1>${ch.secs.length?`<details class="btoc2"><summary>In this chapter</summary>${secList(ch)}</details>`:""}<div class="bookbody">${bookHTML(ch.html)}</div>${nav}</div>`); shownChapter=cid; loadPages(app);
+  needBook().then(b=>{ const i=b.chapters.findIndex(c=>c.id===cid); if(i<0){ location.hash="#book"; return; } const ch=b.chapters[i], same=c=>c&&c.grp===ch.grp?c:null, p=same(b.chapters[i-1]), n=same(b.chapters[i+1]), lks=(b.links||{})[cid];
+    if(shownChapter!==cid){ const lk=c=>c&&["#book/"+encodeURIComponent(c.id), chName(c)||"Introduction"], nav=pager(lk(p),[ch.grp?"#elec":"#book","Contents"],lk(n));
+      render(`<div class="bookch">${nav}<p class="bchn">${esc(chName(ch))}</p><h1 class="bh1">${esc(ch.title)}</h1>${ch.secs.length?`<details class="btoc2"><summary>In this chapter</summary>${secList(ch)}</details>`:""}${lks?`<div class="elk"><b>${esc(C.extra.name)}</b>${lks.map(([h,t])=>`<a class="chip" href="#${h}">${esc(t)}</a>`).join("")}</div>`:""}<div class="bookbody">${bookHTML(ch.html)}</div>${chapterEnd(ch)}${nav}</div>`); shownChapter=cid; loadPages(app); wireChapterEnd(ch);
       if(LAB) LAB.sims.forEach(sm=>{ for(const l of sm.secs){ const hd=document.getElementById("b-"+l); if(hd&&hd.tagName==="H2"){ const d=document.createElement("div"); d.className="extras"; d.innerHTML=`<button class="chip simchip" type="button" data-sim="${sm.id}">${ic("lab")}${esc(sm.title)}</button>`; hd.after(d); break; } } }); }
-    S.bookAt={ch:cid, t:(chName(ch)?chName(ch)+": ":"")+ch.title, id:anchor&&anchor.startsWith("b-s")?anchor:null}; store();
+    if(ch.grp) put(KEY+"-elec",{ch:cid, t:(ch.num==="A"?"":ch.num+". ")+ch.title, id:anchor&&anchor.startsWith("b-e-sec")?anchor:null}); else { S.bookAt={ch:cid, t:(chName(ch)&&!ch.title.startsWith(chName(ch))?chName(ch)+": ":"")+ch.title, id:anchor&&anchor.startsWith("b-s")?anchor:null}; store(); }
     if(anchor){ const el=document.getElementById(anchor); if(el) requestAnimationFrame(()=>{ el.scrollIntoView({block:"start"}); if(flash) hl(el); }); }
   }).catch(e=>{ console.error(e); render(noBook); });
 }
@@ -356,12 +376,13 @@ function peekBook(label){
   needBook().then(b=>{ const cid=b.where[label], ch=b.chapters.find(c=>c.id===cid); if(!ch){ body.innerHTML="<p>This part is not in the book.</p>"; return; }
     const tmp=document.createElement("div"); tmp.innerHTML=bookHTML(ch.html); const target=tmp.querySelector('[id="b-'+label+'"]'); let top=target; while(top&&top.parentElement!==tmp) top=top.parentElement; let start=top||tmp.firstElementChild; while(start&&start.previousElementSibling&&start.tagName!=="H2") start=start.previousElementSibling; if(!top) start=tmp.firstElementChild;
     const frag=document.createElement("div"); let n=start; while(n){ frag.appendChild(n.cloneNode(true)); n=n.nextElementSibling; if(n&&n.tagName==="H2") break; }
-    body.innerHTML=`<p class="bchn">${esc(chName(ch))}</p><p class="pk-ch">${esc(ch.title)}</p><div class="bookbody">${frag.innerHTML}</div>`; $("#peek .pk-t").textContent=LABNUM[label]?"§"+LABNUM[label]:/^eq:/.test(label)?"Equation":/^fig:/.test(label)?"Figure":"Book"; math(body); loadPages(body);
+    body.innerHTML=`<p class="bchn">${esc(chName(ch))}</p><p class="pk-ch">${esc(ch.title)}</p><div class="bookbody">${frag.innerHTML}</div>`; $("#peek .pk-t").textContent=LABNUM[label]?"§"+LABNUM[label]:/^(e-)?eq:/.test(label)?"Equation":/^(e-)?fig:/.test(label)?"Figure":/^e-/.test(label)?C.extra.name:"Book"; math(body); loadPages(body);
     const el=body.querySelector('[id="b-'+label+'"]'); if(el) requestAnimationFrame(()=>{ el.scrollIntoView({block:el.tagName==="H2"?"start":"center"}); hl(el); });
   }).catch(()=>{ body.innerHTML="<p>The book can't be loaded now. Check the connection and try again.</p>"; }); }
 function peekSim(id){ const sm=LAB&&LAB.byId[id]; if(!sm) return; const b=openPeek("Simulation",`<a class="btn sm" href="#lab/${id}">Open in the Lab</a>`); $("#peek .pk-t").textContent=sm.title; const box=document.createElement("div"); b.appendChild(box); LAB.mount(id,box,math); }
 function peekImg(src, cap, cls){ const b=openPeek("Figure"); b.innerHTML=`<figure class="bfig big ${cls||""}"><img src="${src}" alt=""><figcaption>${cap||""}</figcaption></figure>`; }
 document.addEventListener("click", e=>{
+  const qb=e.target.closest(".qc button"); if(qb){ const q=qb.closest(".qc"); if(q.classList.contains("done")) return; q.classList.add("done"); qb.classList.add(qb.dataset.ok!=null?"good":"bad"); $$("button",q).forEach(x=>{ if(x.dataset.ok!=null) x.classList.add("good"); x.setAttribute("aria-disabled","true"); }); const w=$(".qw",q); w.insertAdjacentHTML("afterbegin",`<b class="v">${qb.dataset.ok!=null?"Right.":"No."}</b> `); w.hidden=false; return; }
   const s=e.target.closest("[data-sim]"); if(s){ e.preventDefault(); peekSim(s.dataset.sim); return; }
   const a=e.target.closest("a.xr"); if(a){ const label=a.getAttribute("href").replace(/^#b\//,""), inB=cur==="book"||cur==="b", inP=a.closest("#peek"); if(inB&&!inP) return; e.preventDefault(); if(inP&&inB){ closePeek(); location.hash="#b/"+label; } else peekBook(label); return; }
   const img=e.target.closest(".bfig img"); if(img&&!img.closest(".big")){ const fc=$("figcaption",img.parentElement); peekImg(img.getAttribute("src"), fc?fc.innerHTML:""); }
@@ -388,8 +409,8 @@ const go404 = () => { location.hash="#home"; };
 let cur="home", views={};
 function route(){
   let h=location.hash||"#home"; try{ h=decodeURIComponent(h); }catch(e){} const parts=h.slice(1).split("/"), v=parts[0]; cur=views[v]?v:"home";
-  if(L&&!L.done){ L.done=true; clearInterval(L.timer); } if(typeof leaveExam==="function"&&cur!=="exam") leaveExam(); closePeek(); closeGroup();
-  const nv=cur==="b"?"book":cur==="today"?"drill":cur; $$(".rail nav a").forEach(a=>{ const on=a.dataset.v===nv; a.classList.toggle("on",on); on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"); }); $$(".tabs [data-g]").forEach(a=>a.classList.toggle("on",a.dataset.g===groupOf(nv)));
+  if(L&&!L.done){ L.done=true; clearInterval(L.timer); } if(typeof leaveExam==="function"&&cur!=="exam") leaveExam(); leaveMatch(); closePeek(); closeGroup();
+  const nv=C.extra&&(cur==="b"&&/^e-/.test(parts[1]||"")||cur==="book"&&/^e([0-9]+|A)$/.test(parts[1]||""))?"elec":cur==="b"?"book":cur==="today"?"drill":cur; $$(".rail nav a").forEach(a=>{ const on=a.dataset.v===nv; a.classList.toggle("on",on); on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"); }); $$(".tabs [data-g]").forEach(a=>a.classList.toggle("on",a.dataset.g===groupOf(nv)));
   document.title=`${MODES[nv]?MODES[nv][0]:"Today"}, ${C.name}`; document.body.dataset.v=nv; views[cur](parts.slice(1)); syncLabel();
 }
 document.addEventListener("keydown", e=>{
@@ -401,10 +422,12 @@ document.addEventListener("keydown", e=>{
   if(cur==="flash"&&$("#fc")){ if((sp||e.key==="Enter")&&$("#show")){ e.preventDefault(); $("#show").click(); } else if(e.key==="ArrowLeft"&&$("#miss")) $("#miss").click(); else if(e.key==="ArrowRight"&&$("#hit")) $("#hit").click(); }
   if(cur==="lightning"&&L&&!L.done){ if(e.key==="ArrowLeft") ansL(false); else if(e.key==="ArrowRight") ansL(true); }
 });
-window.addEventListener("DOMContentLoaded", ()=>{
-  views={home:viewHome,today:viewToday,exer:viewExer,book:viewBook,b:viewBookRef,lab:viewLab,drill:viewDrill,build:viewBuild,quiz:viewQuiz,flash:viewFlash,lightning:viewLightning,exam:viewExam,bank:viewBank,review:viewReview,formulas:viewFormulas};
+const start = ()=>{
+  views={home:viewHome,today:viewToday,exer:viewExer,book:viewBook,b:viewBookRef,lab:viewLab,drill:viewDrill,build:viewBuild,quiz:viewQuiz,flash:viewFlash,lightning:viewLightning,exam:viewExam,bank:viewBank,review:viewReview,formulas:viewFormulas,elec:viewElec,match:viewMatch,saved:viewSaved,stats:viewStats};
   store(); updateBadge(); route(); window.addEventListener("hashchange", route);
   if(syncOn()){ syncNow(); setInterval(()=>{ if(!document.hidden) syncNow(); },120000); }
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden||pushT) syncNow(); }); window.addEventListener("online",syncNow);
-});
+};
+// plus.js can be missing for a moment, when an old saved copy of the page meets the new files
+window.addEventListener("DOMContentLoaded", ()=>{ const ok=()=>typeof viewStats==="function"; ok()?start():needScript("../core/plus.js",ok).then(start); });
 window.addEventListener("pageshow",e=>{ if(e.persisted){ SD.set(mergeState(S,load(KEY,{}))); put("master-last",C.id); if(cur==="home") route(); } });

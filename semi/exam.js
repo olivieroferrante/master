@@ -4,13 +4,16 @@ const EXAM_LEAD = "Two exercises in 1 hour and 30 minutes, each with a theory pa
 const TOOLS_IN_EXAM = true;             // the graph of F1/2 is allowed
 const XP = D.exam.filter(x=>x.ex);
 const examFacts = () => [[XR.gens.filter(x=>S.num[x.id]&&S.num[x.id].run>=2).length, XR.gens.length, "types of numerical exercise solved twice in a row"], [XP.filter(x=>S.exb[x.ex]&&S.exb[x.ex].r===2).length, XP.length, "official problems you can solve alone"]];
-function unit(id){ const x=exById[id]; return x?{text:x.text,sol:x.sol,figs:x.figs,sec:x.sec,name:x.id,theory:false}:null; }
+const MK = window.SPT_MOCKS||[], mkById = by(MK.flatMap(m=>m.parts.map((p,i)=>({...p, name:`mock ${m.n}, exercise ${i+1}`, figs:[], theory:false}))));   // mocks 7 to 12, one exercise and the other from different topics
+function unit(id){ if(mkById[id]) return mkById[id]; const x=exById[id]; return x?{text:x.text,sol:x.sol,figs:x.figs,sec:x.sec,name:x.id,theory:false}:null; }
 const papers = () => { const m={}; D.exam.forEach(x=>{ (m[x.date]=m[x.date]||[]).push(x); }); return Object.entries(m).filter(([d,l])=>l.every(x=>x.ex)).map(([d,l])=>({d,l})).reverse(); };
 const minutes = () => S.xopt.min||90;
+const mkBtn = n => { const l=S.exams.filter(e=>e.name==="Mock "+n), b=l.length?Math.max(...l.map(e=>e.score)):null; return `<button type="button" class="tog" data-p="mock${n-1}">Mock ${n}${b!=null?` <small>${b}/30</small>`:""}</button>`; };
 const chooser = () => `<div class="go"><button class="btn primary" data-p="rand">Two random problems</button><button class="btn" data-p="real">A random past paper</button></div>
-  <h2>Mock exams</h2><p class="note">New problems, not in the official collection.</p><div class="chips">${D.mock.map((m,i)=>`<button type="button" class="tog" data-p="mock${i}">Mock ${i+1}</button>`).join("")}</div>
+  <h2>Mock exams</h2><p class="note">New problems, not in the official collection. In mocks 7 to 12 every question shows its points, and so does the solution.</p><div class="chips">${D.mock.map((m,i)=>mkBtn(i+1)).join("")}${MK.map(m=>mkBtn(m.n)).join("")}</div>
   <h2>Past papers</h2><p class="note">Complete, without quantum dots, which are not in the programme this year.</p><div class="chips">${papers().map((p,i)=>`<button type="button" class="tog" data-p="p${i}">${p.d}${p.l.length<2?" (1 exercise)":""}</button>`).join("")}</div>`;
 function pick(p){ const ps=papers(); if(p==="rand"){ const pool=XP.filter(inSel), l=pool.length>1?pool:XP, a=shuffle(l)[0], r=l.filter(x=>x.t!==a.t), c=shuffle(r.length?r:XP.filter(x=>x.t!==a.t))[0]; return {ex:[[a.ex],[c.ex]], name:`Problems ${a.n} and ${c.n}`}; }
+  if(p.startsWith("mock")){ const m=MK.find(x=>x.n===+p.slice(4)+1); if(m) return {ex:m.parts.map(x=>[x.id]), name:"Mock "+m.n}; }
   if(p.startsWith("mock")) return {ex:D.mock[+p.slice(4)], name:"Mock "+(+p.slice(4)+1)}; const z=p==="real"?shuffle(ps.filter(x=>x.l.length>1))[0]:ps[+p.slice(1)]; return {ex:z.l.map(x=>[x.ex]), name:"Paper of "+z.d}; }
 let bankBy="date";
 function viewBank(){

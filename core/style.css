@@ -82,12 +82,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex:none
 /* ---------- other pages of the home ---------- */
 .page{padding:calc(var(--gap)*.9) calc(var(--gap)*.6) 90px;max-width:1500px} .page>h1{margin-bottom:18px;max-width:16ch}
 .play>h1{max-width:none}
-.cseg{display:flex;gap:8px;margin:22px 0 20px;flex-wrap:wrap} .cseg button{min-height:46px;padding:9px 20px;border-radius:99px;border:2px solid var(--ground);background:none;font-weight:700;color:var(--ink)} .cseg button[aria-pressed=true]{background:var(--ground);color:var(--on)}
+.cseg{display:flex;gap:8px;margin:22px 0 20px;flex-wrap:wrap} .cseg button{white-space:nowrap;min-height:46px;padding:9px 20px;border-radius:99px;border:2px solid var(--ground);background:none;font-weight:700;color:var(--ink)} .cseg button[aria-pressed=true]{background:var(--ground);color:var(--on)}
 .games{display:grid;grid-template-columns:1.5fr 1fr 1fr;grid-auto-rows:minmax(210px,31vh);gap:10px}
 .game{display:flex;flex-direction:column;padding:22px 24px;text-decoration:none;color:var(--on);background:var(--ground);border-radius:var(--r);transition:transform .15s} .game:active{transform:scale(.985)}
 .game h2{font-size:clamp(32px,3.6vw,54px);font-stretch:76%;margin-top:auto} .game p{margin:8px 0 0;max-width:32ch;line-height:1.35} .game small{margin-top:10px;font-size:14px;font-weight:650} .game .ic{width:34px;height:34px}
 .game.g0{grid-row:span 2} .game.g0 h2{font-size:clamp(48px,7.4vw,112px);letter-spacing:-.045em;line-height:.9} .game.g0 .ic{width:min(15vw,150px);height:min(15vw,150px);stroke-width:1.6;margin-left:-8px} .game.g0 p{font-size:19px}
-.game.g1{background:var(--second);color:var(--night)} .game.g2{background:var(--third);color:var(--night)} .game.g3{grid-column:2/4}
+.game.g1{background:var(--second);color:var(--night)} .game.g2{background:var(--third);color:var(--night)} .game.g3{background:var(--night);color:#fff} [data-theme=dark] .game.g3{background:var(--night-card)}
 @media(hover:hover){.game:hover{transform:translateY(-3px)}}
 
 .cfubar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:4px 0 36px;max-width:640px} .cfubar i{display:block;height:100%;background:var(--ink);border-radius:99px}
@@ -126,8 +126,8 @@ dialog.sheet{border:0;padding:0;width:min(540px,100vw);max-width:none;background
   .poster:not(.open) .art{left:63%;width:37%}
   .poster.open .ptitle{padding:12px 18px 0;font-size:min(calc((100cqi - 36px)/var(--em)),11.8dvh)} .poster.open .pfoot{padding:14px 18px;min-height:86px} .poster.open .onposter{display:inline-flex}
   .under{grid-template-columns:1fr;gap:44px;padding:36px 18px 44px} .stops li{display:grid;gap:7px} .page{padding:14px 18px 50px} .page>h1{max-width:none}
-  .games{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(168px,auto)} .game{padding:15px 16px} .game.g0{grid-column:1/3;grid-row:auto;min-height:250px} .game.g0 .ic{width:84px;height:84px} .game.g3{grid-column:1/3} .game p{font-size:14.5px} .game.g0 p{font-size:17px} .game h2{font-size:32px} .game.g0 h2{font-size:72px}
-  .cseg{flex-wrap:nowrap;margin:16px 0} .cseg button{flex:1;padding:9px 4px;font-size:15px}
+  .cseg{gap:6px} .cseg button{padding:8px 13px;font-size:15px} .games{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(168px,auto)} .game{padding:15px 16px} .game.g0{grid-column:1/3;grid-row:auto;min-height:250px} .game.g0 .ic{width:84px;height:84px} .game.g3{grid-column:auto} .game p{font-size:14.5px} .game.g0 p{font-size:17px} .game h2{font-size:32px} .game.g0 h2{font-size:72px}
+  .cseg{flex-wrap:nowrap;margin:16px 0} .cseg button{flex:1 1 auto;padding:9px 8px;font-size:14.5px}
   .settings section{grid-template-columns:minmax(0,1fr)} .settings section>*,.settings section>h2{grid-column:1;grid-row:auto} .settings section>h2{margin-bottom:8px} .lead{font-size:17px}
   .hit{grid-template-columns:minmax(0,1fr)} .hit .x{grid-column:1} .hit .w{display:flex;gap:8px;align-items:baseline} .fbody{padding-left:18px;padding-right:18px} .fbar{padding-left:18px;padding-right:10px}
   dialog.sheet{margin:auto 0 0;width:100vw;border-radius:14px 14px 0 0} .sheet form{padding:24px 18px calc(18px + var(--sab))}

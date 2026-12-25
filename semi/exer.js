@@ -144,7 +144,8 @@ add("grating","H1","dfb","A grating as a mirror",()=>{ const Q=pick([20,40,50,60
  return {text:`A passive uniform grating has $q=${Q}$&thinsp;cm$^{-1}$ and $L=${L}$&thinsp;µm. Calculate its reflectivity at the Bragg wavelength (%), and the length that would give ${r*100}&thinsp;%.`,ask:[A("R","%",100*Math.tanh(x)**2),A("L","µm",Math.atanh(Math.sqrt(r))/Q*1e4)],hint:`$R=\\tanh^2(qL)$.`,
  sol:li([`$qL=${sci(x)}$, $R=\\tanh^2(qL)=${sci(100*Math.tanh(x)**2)}\\,\\%$.`,`$\\tanh(qL)=\\sqrt{${r}}$, $qL=${sci(Math.atanh(Math.sqrt(r)))}$: $L=${sci(Math.atanh(Math.sqrt(r))/Q*1e4)}$&thinsp;µm.`])}; });
 
-function parse(s){ s=String(s).trim().replace(/\s+/g,"").replace(/,/g,".").replace(/−/g,"-").replace(/%$/,""); if(!s) return NaN;
+const SUP={"⁰":0,"¹":1,"²":2,"³":3,"⁴":4,"⁵":5,"⁶":6,"⁷":7,"⁸":8,"⁹":9,"⁻":"-","⁺":""};
+function parse(s){ s=String(s).trim().replace(/\s+/g,"").replace(/,/g,".").replace(/[−–]/g,"-").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>"^"+[...m].map(c=>SUP[c]).join("")).replace(/%$/,""); if(!s) return NaN;
   let m=s.match(/^([+-]?\d*\.?\d+)?(?:[x×*·]?10\^?\(?([+-]?\d+)\)?)$/i); if(m&&/10/.test(s)&&(/[x×*·^]/i.test(s))) return (m[1]?+m[1]:1)*10**(+m[2]);
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)?+s:NaN; }
 function check(a,s){ const x=parse(s); if(!isFinite(x)) return null; const d=Math.abs(x-a.val); if(d<=Math.max(Math.abs(a.val)*a.tol,a.abs||0)) return true;
