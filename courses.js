@@ -4,6 +4,7 @@ window.COURSES = [
   { id:"solid", folder:"solid", name:"Solid State Physics", short:"Solid State", words:["Solid","State","Physics"],
     art:"lattice", palette:{ground:"#2036E8", on:"#FFFFFF", second:"#93A4FF", third:"#FF8A5C", accent:"#2036E8", accentDark:"#9DADFF", tint:"#EEF0FD", night:"#0B1140", nightCard:"#141C58"},
     globals:{data:"SSP_DATA", drill:"SSP_DRILL", lab:"SSP_LAB", book:"SSP_BOOK"},
+    elements:"SSP_ELEMENTS",              // the periodic table: solid/elements.js, drawn by core/elements.js
     plainText:true,                       // data.js holds plain text, not HTML
     exam:"2 hours, 6 questions, out of 27",
     keys:{progress:"ssp-trainer-v1", sync:"ssp-sync-v1", exam:"ssp-exam-v1"},

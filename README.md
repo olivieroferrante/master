@@ -29,6 +29,7 @@ To update it later, upload only the files that changed, in the same place. After
 - **Progress**: weakest topics first (tap one to study it), answers of the last 30 days, reviews of the next two weeks, all the simulations. With an exam date in the Plan, it says how many new prompts to do each day.
 - **Exam simulation**: past papers, random papers, and mock exams with model answers where each step shows its points.
 - **Formulas**, Print: the formula sheet on paper or in a PDF. Printing works on the chapters of the book too.
+- **Periodic table** (Solid State): cards, quizzes and a game to learn the 118 elements, with the symbol, the Italian and English names and Z.
 - On the Mac press **?** for the list of the keys.
 
 ## What is where
@@ -39,6 +40,7 @@ To update it later, upload only the files that changed, in the same place. After
 | `index.html`, `core/hub.js` | Home, Play, Plan, Settings |
 | `core/app.js` | The engine of every course page |
 | `core/plus.js` | Match, Progress, saved items, notes, chapters read, pace to the exam, help with the keys |
+| `core/elements.js` | The periodic table; its data are in `solid/elements.js`, and `elements` in `courses.js` switches it on |
 | `core/papers.js` | Exam simulation with papers and timer (Semiconductors, Radiometry) |
 | `core/common.js` | Storage, plan, sync, icons |
 | `core/search.js`, `core/art.js` | Search in all the courses; the animated posters |

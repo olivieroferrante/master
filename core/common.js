@@ -26,6 +26,7 @@ const ICONS = {
   circuit:'<path d="M2 12h4l1.500-4 3 8 3-8 3 8 1.500-4h4"/>',
   lab:'<path d="M3 12c2-8 4-8 6 0s4 8 6 0 4-8 6 0"/>',
   formulas:'<path d="M17 5H7l6 7-6 7h10"/>',
+  table:'<path d="M4 4v16h16V9h-5v3H9V4zM4 9h5M4 14.500h16M9 12v8M14.500 12v8"/>',
   drill:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   exer:'<path d="m4 20 1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
   review:'<path d="M5 12a7 7 0 1 1 2.200 5.100M5 18v-4.500h4.500"/>',
@@ -48,7 +49,7 @@ const ICONS = {
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||""}</svg>`;
 
 // ---------- progress of a course ----------
-function blankState(){ return {mcq:{}, tf:{}, flash:{}, fdue:{}, bank:{}, wrong:{}, best:{lightning:0}, exams:[], skipStat:false, drill:{}, order:{}, days:{}, ft:{}, bt:{}, num:{}, exb:{}, saved:{}, notes:{}, read:{}, xopt:{tab:"num"},
+function blankState(){ return {mcq:{}, tf:{}, flash:{}, fdue:{}, bank:{}, wrong:{}, best:{lightning:0}, exams:[], skipStat:false, drill:{}, order:{}, days:{}, ft:{}, bt:{}, num:{}, exb:{}, saved:{}, notes:{}, read:{}, xopt:{tab:"num"}, el:{},
   ts:0, epoch:0, dopt:{n:20, kinds:["S","D","C","L","E"], star:false}}; }
 const progressOf = c => Object.assign(blankState(), load(c.keys.progress, {}));
 const dueCount = s => { const e=endOfToday(); return Object.values(s.drill||{}).filter(r=>r&&r.due<=e).length; };
@@ -60,10 +61,10 @@ function mergeState(a, b){
   if((b.epoch||0) > (a.epoch||0)) return b;          // the other device reset its progress after our data
   if((a.epoch||0) > (b.epoch||0)) return a;
   const m = Object.assign({}, b, a), newer = (b.ts||0) > (a.ts||0) ? b : a;
-  ["sel","skipStat","dopt","xopt","seenTopics","bookAt"].forEach(k=>{ if(newer[k]!==undefined) m[k]=newer[k]; });
+  ["sel","skipStat","dopt","xopt","seenTopics","bookAt","elopt"].forEach(k=>{ if(newer[k]!==undefined) m[k]=newer[k]; });
   const pick = (x, y, better) => { const o = Object.assign({}, x||{}); for(const id in (y||{})) if(!(id in o) || better(y[id], o[id])) o[id] = y[id]; return o; };
   const byT = (u,v) => ((u&&u.t)||0) > ((v&&v.t)||0) || (((u&&u.t)||0) === ((v&&v.t)||0) && ((u&&(u.seen||u.plays))||0) > ((v&&(v.seen||v.plays))||0));
-  ["mcq","tf","order","num","exb","saved","notes","read"].forEach(k=>{ m[k]=pick(a[k], b[k], byT); });
+  ["mcq","tf","order","num","exb","saved","notes","read","el"].forEach(k=>{ m[k]=pick(a[k], b[k], byT); });
   m.drill = pick(a.drill, b.drill, (u,v)=>(u.last||0) > (v.last||0));
   const byClock = (st, ts, ids) => { const o={}; ids.forEach(id=>{ const ta=(a[ts]||{})[id]||0, tb=(b[ts]||{})[id]||0;
       const src = tb>ta ? b : ta>tb ? a : (id in (a[st]||{}) ? a : b); if(id in (src[st]||{})) o[id]=src[st][id]; }); return o; };

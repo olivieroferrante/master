@@ -13,11 +13,11 @@ put("master-last", C.id);
 
 // ---------- the frame of the page ----------
 const MODES = {
-  home:["Today","home"], book:["Book","book","Every chapter, equation and figure"], lab:["Lab","lab",`${LAB?LAB.sims.length:0} simulations to play with`], formulas:["Formulas","formulas",`${D.formulas.length} results, shown or hidden`], elec:C.extra?[C.extra.name,"circuit",C.extra.desc]:null,
+  home:["Today","home"], book:["Book","book","Every chapter, equation and figure"], lab:["Lab","lab",`${LAB?LAB.sims.length:0} simulations to play with`], formulas:["Formulas","formulas",`${D.formulas.length} results, shown or hidden`], elec:C.extra?[C.extra.name,"circuit",C.extra.desc]:null, elements:["Periodic table","table","118 elements: symbols, names, Z"],
   drill:["Drill","drill",`${DR.items.length} prompts, repeated at the right time`], exer:["Exercises","exer",XR?`${XR.gens.length} types with new numbers every time`:""], review:["Mistakes","review","What you answered wrong, to fix"], saved:["Saved and notes","mark","What you want to see again, and your notes"],
   quiz:["Quiz","quiz",`${D.mcq.length} questions with four answers`], flash:["Cards","flash",`${D.flash.length} short cards`], lightning:["Lightning","lightning","True or false in 60 seconds"], build:["Build","build",`${DR.items.filter(x=>x.o).length} derivations to put in order`], match:["Match","match",`${(D.match||[]).length} formulas and their names, against the clock`],
   exam:["Exam simulation","exam",C.exam], bank:["Question bank","bank","The official questions, with answers"], stats:["Progress","stats","Weak topics, reviews to come, past simulations"] };
-const GROUPS = [["learn","Learn",["book","lab","formulas",...(C.extra?["elec"]:[])]],["train","Train",["drill",...(XR?["exer"]:[]),"review","saved"]],["play","Play",["lightning","match","flash","quiz","build"]],["examg","Exam",["exam","bank","stats"]]];
+const GROUPS = [["learn","Learn",["book","lab","formulas",...(C.extra?["elec"]:[]),...(C.elements?["elements"]:[])]],["train","Train",["drill",...(XR?["exer"]:[]),"review","saved"]],["play","Play",["lightning","match","flash","quiz","build"]],["examg","Exam",["exam","bank","stats"]]];
 const groupOf = v => (GROUPS.find(g=>g[2].includes(v))||["home"])[0];
 document.documentElement.style.cssText += ";"+paletteVars(C.palette);
 $("#shell").innerHTML = `<a class="skip" href="#app">Skip to content</a>
@@ -104,7 +104,7 @@ function viewHome(){
       <section class="side"><h2>How it is going</h2><dl class="facts">${facts.map(f=>`<div><dt>${f[0]}${f[1]!=null?`<small> of ${f[1]}</small>`:""}</dt><dd>${f[2]}</dd></div>`).join("")}</dl>
         <p class="note"><a href="#stats">See all your progress</a></p>
         <h2>The exam</h2>${paceText()}<p>${typeof EXAM_LEAD==="string"?EXAM_LEAD:esc(C.exam)}</p>
-        <h2>Next</h2><ul class="next">${S.bookAt?`<li><a href="#book/${encodeURIComponent(S.bookAt.ch)}${S.bookAt.id?"/"+encodeURIComponent(S.bookAt.id):""}">Read on: ${esc(S.bookAt.t||"the book")}</a></li>`:`<li><a href="#book">Open the book</a></li>`}${wr?`<li><a href="#review">Fix ${plural(wr,"mistake")}</a></li>`:""}${XR?`<li><a href="#exer">Do an exercise with new numbers</a></li>`:""}<li><a href="#lightning/go">Play Lightning for 60 seconds</a></li>${savedKeys().length?`<li><a href="#saved">Look at the ${plural(savedKeys().length,"thing")} you saved</a></li>`:""}</ul>
+        <h2>Next</h2><ul class="next">${S.bookAt?`<li><a href="#book/${encodeURIComponent(S.bookAt.ch)}${S.bookAt.id?"/"+encodeURIComponent(S.bookAt.id):""}">Read on: ${esc(S.bookAt.t||"the book")}</a></li>`:`<li><a href="#book">Open the book</a></li>`}${wr?`<li><a href="#review">Fix ${plural(wr,"mistake")}</a></li>`:""}${XR?`<li><a href="#exer">Do an exercise with new numbers</a></li>`:""}${C.elements?`<li><a href="#elements">Learn the periodic table</a></li>`:""}<li><a href="#lightning/go">Play Lightning for 60 seconds</a></li>${savedKeys().length?`<li><a href="#saved">Look at the ${plural(savedKeys().length,"thing")} you saved</a></li>`:""}</ul>
         <p class="note foot">${syncOn()?`<span class="syncst"></span>`:`Progress is only on this device. <a href="../index.html#settings">Sync it with your other devices</a>`}<br><button type="button" class="link" id="reset">Erase the progress of this course</button></p></section></div>`);
   const cv=$(".chead .art"), h=$(".chead"); headArt=ART.mount(cv,C.art,C.palette,{host:h, zone:H=>innerWidth<=860?[$(".ctit").offsetTop+$(".ctit").offsetHeight, H-$(".cfoot").offsetHeight]:[0, H-$(".cfoot").offsetHeight]});
   $$("[data-t]",app).forEach(i=>i.onchange=()=>{ const id=i.dataset.t; S.sel=i.checked?S.sel.concat(id):S.sel.filter(x=>x!==id); save(); i.closest("li").classList.toggle("off",!i.checked); });
@@ -423,7 +423,7 @@ document.addEventListener("keydown", e=>{
   if(cur==="lightning"&&L&&!L.done){ if(e.key==="ArrowLeft") ansL(false); else if(e.key==="ArrowRight") ansL(true); }
 });
 const start = ()=>{
-  views={home:viewHome,today:viewToday,exer:viewExer,book:viewBook,b:viewBookRef,lab:viewLab,drill:viewDrill,build:viewBuild,quiz:viewQuiz,flash:viewFlash,lightning:viewLightning,exam:viewExam,bank:viewBank,review:viewReview,formulas:viewFormulas,elec:viewElec,match:viewMatch,saved:viewSaved,stats:viewStats};
+  views={home:viewHome,today:viewToday,exer:viewExer,book:viewBook,b:viewBookRef,lab:viewLab,drill:viewDrill,build:viewBuild,quiz:viewQuiz,flash:viewFlash,lightning:viewLightning,exam:viewExam,bank:viewBank,review:viewReview,formulas:viewFormulas,elec:viewElec,match:viewMatch,saved:viewSaved,stats:viewStats}; if(C.elements&&typeof viewElements==="function") views.elements=viewElements;
   store(); updateBadge(); route(); window.addEventListener("hashchange", route);
   if(syncOn()){ syncNow(); setInterval(()=>{ if(!document.hidden) syncNow(); },120000); }
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden||pushT) syncNow(); }); window.addEventListener("online",syncNow);

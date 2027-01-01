@@ -7,22 +7,22 @@ const UNI={α:"alpha",β:"beta",γ:"gamma",δ:"delta",ε:"epsilon",η:"eta",θ:"
 const strip=h=>String(h).replace(/<[^>]*>/g," ").replace(/&nbsp;|&thinsp;/g," ").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").replace(/\s+/g," ").trim();
 const norm=t=>strip(t).replace(/[α-ωΑ-Ωħ]/g,c=>" "+(UNI[c]||c)+" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\\([a-z]+)/g," $1 ").replace(/[–—‑-]/g," ").replace(/[${}^_\\~]/g,"").replace(/\s+/g," ");
 let IDX=[], ready=0, loading=null, box=null, res=[], at=-1, filter="all", opener=null;
-const KIND={sec:"Book",elec:"Electronics",formula:"Formula",drill:"Drill",ex:"Solved exercise",num:"Exercise",sim:"Simulation",bank:"Exam question"};
+const KIND={sec:"Book",elec:"Electronics",formula:"Formula",drill:"Drill",ex:"Solved exercise",num:"Exercise",sim:"Simulation",bank:"Exam question",el:"Element"};
 
 function script(src){ return new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=()=>{ s.remove(); ok(); }; s.onerror=()=>{ s.remove(); no(new Error(src)); }; document.head.appendChild(s); }); }
 async function build(){
-  for(const c of COURSES){ const g=c.globals, names=Object.values(g).concat(c.extra?[c.extra.global]:[]), kept={}; names.forEach(n=>kept[n]=window[n]);
-    try{ for(const f of ["data","drill","book",...(g.exer?["exer"]:[]),"lab",...(c.extra?[c.extra.file.replace(".js","")]:[])]){ await script(`${ROOT}${c.folder}/${f}.js`).catch(()=>{}); }
+  for(const c of COURSES){ const g=c.globals, names=Object.values(g).concat(c.extra?[c.extra.global]:[],c.elements?[c.elements]:[]), kept={}; names.forEach(n=>kept[n]=window[n]);
+    try{ for(const f of ["data","drill","book",...(g.exer?["exer"]:[]),"lab",...(c.extra?[c.extra.file.replace(".js","")]:[]),...(c.elements?["elements"]:[])]){ await script(`${ROOT}${c.folder}/${f}.js`).catch(()=>{}); }
       const D=window[g.data]||{}, R=window[g.drill]||{items:[]}, B=window[g.book]||{chapters:[]}, X=g.exer&&window[g.exer], L=window[g.lab]; const P=c.plainText?esc:(x=>x), mac=R.macros||{};
       const add=(k,t,x,h,extra)=>IDX.push({c,k,t,x,h,mac,nt:norm(t),nx:norm(x||"")+(extra?" "+norm(extra):"")});
       const E=c.extra&&window[c.extra.global]; B.chapters.concat(E?E.chapters:[]).forEach(ch=>{ const sk=ch.grp?"elec":"sec", parts=ch.html.replace(/<h2 id="[^"]*">Quick check<\/h2>[\s\S]*$/,"").split(/(?=<h2 id=)/); parts.forEach(p=>{ const m=p.match(/^<h2 id="(b-[^"]+)">([\s\S]*?)<\/h2>/); if(m) add(sk,m[2].replace(/<span class="sn">([^<]*)<\/span>/,"$1 "),strip(p.slice(m[0].length)).slice(0,6000),`book/${encodeURIComponent(ch.id)}/${encodeURIComponent(m[1])}`,ch.title); else add(sk,(ch.n?ch.n+" ":"")+ch.title,strip(p).slice(0,3000),`book/${encodeURIComponent(ch.id)}`); }); });
       (D.formulas||[]).forEach((f,i)=>f.sec?add("formula",f.f,f.n,`formulas/${i}`):add("formula",`$${P(f.f)}$`,P(f.l),`formulas/${i}`));
       R.items.forEach(x=>add("drill",x.q,strip(x.a).slice(0,1500),`drill/${x.id}`,x.chap)); (D.ex||[]).forEach(x=>add("ex",`${x.id} ${x.title}`,strip(x.text),`exer/b/${x.id}`)); if(X) X.gens.forEach(x=>add("num",x.title,"",`exer/n/${x.id}`)); if(L) L.sims.forEach(x=>add("sim",x.title,strip(x.intro),`lab/${x.id}`));
-      if(c.plainText) (D.exam||[]).forEach(x=>add("bank",P(x.q),P((x.plan||[]).join(" ")),"bank")); (D.tq||[]).forEach(x=>add("bank",x.text,"",`bank/${x.id}`));
+      if(c.plainText) (D.exam||[]).forEach(x=>add("bank",P(x.q),P((x.plan||[]).join(" ")),"bank")); (D.tq||[]).forEach(x=>add("bank",x.text,"",`bank/${x.id}`)); const T=c.elements&&window[c.elements]; if(T) T.rows.forEach(r=>add("el",`${r[1]}, ${r[3]}, ${r[2]}`,`Z = ${r[0]}. ${r[10]}`,`elements/e/${r[0]}`));
     }finally{ names.forEach(n=>{ if(kept[n]===undefined) delete window[n]; else window[n]=kept[n]; }); }
     ready++; run(); }
 }
-const PRI={sec:3,elec:2,formula:2,sim:2,num:1,drill:1,ex:1,bank:1};
+const PRI={sec:3,elec:2,formula:2,sim:2,num:1,drill:1,ex:1,bank:1,el:2};
 function find(q){ const ws=norm(q).trim().split(" ").filter(Boolean); if(!ws.length) return []; const ph=ws.join(" "), out=[];
   for(const e of IDX){ if(filter!=="all"&&e.c.id!==filter) continue; let s=0, ok=true; for(const w of ws){ const re=e.nt.indexOf(w), rx=re<0?e.nx.indexOf(w):-1; if(re<0&&rx<0){ ok=false; break; } s+=re>=0?((re===0||e.nt[re-1]===" ")?12:5):((rx===0||e.nx[rx-1]===" ")?2:.6); } if(!ok) continue; if(ws.length>1&&e.nt.includes(ph)) s+=16; else if(ws.length>1&&e.nx.includes(ph)) s+=5; if(e.nt.replace(/^[a-z]?[\d.]+ /,"")===ph) s+=14; out.push([s+PRI[e.k]-Math.min(3,e.nt.length/90),e]); }
   const cur=document.documentElement.dataset.course; return out.sort((a,b)=>b[0]-a[0]||(b[1].c.id===cur)-(a[1].c.id===cur)).slice(0,50).map(x=>x[1]); }
