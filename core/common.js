@@ -29,6 +29,7 @@ const ICONS = {
   table:'<path d="M4 4v16h16V9h-5v3H9V4zM4 9h5M4 14.500h16M9 12v8M14.500 12v8"/>',
   drill:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   exer:'<path d="m4 20 1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/>',
+  todo:'<path d="m3.500 6.500 2 2L9 5M3.500 15.500l2 2L9 14M12.500 7H21M12.500 16H21"/>',
   review:'<path d="M5 12a7 7 0 1 1 2.200 5.100M5 18v-4.500h4.500"/>',
   quiz:'<path d="M4 6h3v3H4zM4 15h3v3H4zM11 7.500h9M11 16.500h9"/>',
   flash:'<path d="M4 8h12v12H4zM8 8V4h12v12h-4"/>',
@@ -82,17 +83,32 @@ function mergeState(a, b){
 
 // ---------- the master's plan (exams, credits, grades) ----------
 const PLAN_KEY = "master-v1", PLAN_GIST = {file:"master-plan.json", desc:"Engineering Physics plan (synced by the app, do not edit)"}, PLAN_SYNC = "master-sync-v1";
-function defaultPlan(){ const o={ts:0, items:{}};
+function defaultPlan(){ const o={ts:0, items:{}, tasks:{}};
   COURSES.forEach((c,i)=>{ o.items[c.id]={id:c.id, name:c.name, sem:c.sem||1, course:c.id, pos:i, t:0}; });
+  COURSES.forEach(c=>(c.todo||[]).forEach((x,i)=>{ const id=`${c.id}-${i}`; o.tasks[id]={id, day:x[0], text:x[1], go:x[2]||"", course:c.id, pos:i, t:0}; }));
   o.items.num={id:"num", name:"Numerical Methods", sem:1, pos:9, t:0}; o.items.thesis={id:"thesis", name:"Thesis", sem:4, pos:99, t:0}; return o; }
-function getPlan(){ const d=defaultPlan(), p=load(PLAN_KEY,null); if(!p||!p.items) return d; for(const k in d.items) if(!p.items[k]) p.items[k]=d.items[k]; return p; }
+function getPlan(){ const d=defaultPlan(), p=load(PLAN_KEY,null); if(!p||!p.items) return d; for(const k in d.items) if(!p.items[k]) p.items[k]=d.items[k];
+  p.tasks=p.tasks||{}; for(const k in d.tasks) if(!p.tasks[k]||!p.tasks[k].t) p.tasks[k]=d.tasks[k]; return p; }   // a task never touched follows courses.js
 function savePlan(p){ p.ts=Date.now(); put(PLAN_KEY,p); }
-function mergePlan(a,b){ const o={ts:Math.max((a&&a.ts)||0,(b&&b.ts)||0), items:Object.assign({}, a&&a.items)}; for(const k in ((b&&b.items)||{})) if(!o.items[k] || (b.items[k].t||0)>(o.items[k].t||0)) o.items[k]=b.items[k]; return o; }
+function mergePlan(a,b){ const o={ts:Math.max((a&&a.ts)||0,(b&&b.ts)||0), items:Object.assign({}, a&&a.items), tasks:Object.assign({}, a&&a.tasks)};
+  ["items","tasks"].forEach(s=>{ const y=(b&&b[s])||{}; for(const k in y) if(!o[s][k] || (y[k].t||0)>(o[s][k].t||0)) o[s][k]=y[k]; }); return o; }
 const planItems = p => Object.values(p.items).filter(x=>!x.gone).sort((a,b)=>a.sem-b.sem||((a.date||"9")<(b.date||"9")?-1:(a.date||"9")>(b.date||"9")?1:0)||(a.pos||0)-(b.pos||0));
 const examDate = id => { const x=getPlan().items[id]; return x&&!x.gone&&x.date&&!x.grade ? x.date : null; };
 function examText(id){ const x=getPlan().items[id]; if(!x||x.gone) return ""; if(x.grade) return `Passed with ${gradeText(x)}`; if(!x.date) return ""; const n=daysTo(x.date);
   return n>1?`Exam in ${n} days`:n===1?"Exam tomorrow":n===0?"Exam today":`Exam was on ${niceDate(x.date)}`; }
 const gradeText = x => x.grade ? (x.laude?"30L":String(x.grade)) : "";
+
+// ---------- things to do, day by day (saved and synced with the plan) ----------
+const isoToday = () => dayKey(new Date());
+const taskList = id => Object.values(getPlan().tasks).filter(x=>!x.gone&&(!id||x.course===id)).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:(a.pos||0)-(b.pos||0)||(a.id<b.id?-1:1));
+function setTask(id, v){ const p=getPlan(), k=id||"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,5); p.tasks[k]=Object.assign({pos:Date.now()}, p.tasks[k], v, {id:k, t:Date.now()}); savePlan(p); pushPlan(); return k; }
+const pushPlan = () => { clearTimeout(pushPlan.t); pushPlan.t=setTimeout(()=>syncOnce(planSync()).catch(()=>{}),800); };
+function dayName(iso){ const n=daysTo(iso), d=niceDate(iso,{weekday:"long",day:"numeric",month:"long"}); return n===0?`Today, ${d}`:n===1?`Tomorrow, ${d}`:d; }
+// one line; o.tag shows the course, o.day the day, o.edit the button to change it
+function taskRow(x, o){ o=o||{}; const c=courseById[x.course], here=document.documentElement.dataset.course;
+  const href=c&&x.go?(here===c.id?"#"+x.go:`${ROOT}${c.folder}/index.html#${x.go}`):"";
+  const sub=[o.tag&&c?`<i style="--cg:${c.palette.ground}"></i>${esc(c.short)}`:"", o.day?esc(niceDate(x.day,{weekday:"short",day:"numeric",month:"short"})):""].filter(Boolean).join(", ");
+  return `<li class="task ${x.done?"done":""}" data-task="${esc(x.id)}"><label><input type="checkbox" ${x.done?"checked":""}><span><b>${esc(x.text)}</b>${sub?`<small>${sub}</small>`:""}</span></label>${href?`<a class="iconbtn" href="${esc(href)}" aria-label="Open: ${esc(x.text)}">${ic("next")}</a>`:""}${o.edit?`<button type="button" class="iconbtn" data-edit aria-label="Change: ${esc(x.text)}">${ic("exer")}</button>`:""}</li>`; }
 
 // ---------- sync through secret GitHub gists ----------
 async function gh(token, path, opt){

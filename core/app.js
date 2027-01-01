@@ -93,13 +93,16 @@ function rateDrill(id, r){ const o=S.drill[id]||{b:0,n:0,lapses:0}; S.drill[id]=
 const fmtDays = d => d===0 ? "again now" : d===1 ? "tomorrow" : `in ${d} days`;
 
 // ---------- TODAY ----------
+// the things to do today for this course, from the To do page of the home
+function todoBox(){ if(typeof taskList!=="function") return ""; const now=today(), l=taskList(C.id).filter(x=>x.day===now||x.day<now&&!x.done), all=`<a href="../index.html#todo/${C.id}">${l.length?"All the days":"Plan your days"}</a>`;
+  return `<section class="ctodo"><div class="hrow"><h2>To do today</h2>${all}</div>${l.length?`<ul class="tasks">${l.map(x=>taskRow(x,{day:x.day<now})).join("")}</ul>`:`<p class="note">Nothing planned for today.</p>`}</section>`; }
 function viewHome(){
   const pool=drillPool(), due=dueDrill(pool).length, nw=newDrill(pool).length, ex=examText(C.id), learned=DR.items.filter(x=>S.drill[x.id]&&S.drill[x.id].b>=3).length;
   const ans=Object.values(S.mcq).concat(Object.values(S.tf)), seen=ans.reduce((s,r)=>s+r.seen,0), right=ans.reduce((s,r)=>s+r.right,0), st=streakOf(S.days), wr=Object.keys(S.wrong).length;
   const facts=[[learned,DR.items.length,"drill prompts you know well"], ...(typeof examFacts==="function"?examFacts():[]), ...(seen?[[Math.round(100*right/seen)+"%",null,`right answers in quiz and lightning, out of ${seen}`]]:[]), ...(st>1?[[st,null,"days in a row"]]:[])];
   render(`<section class="chead" style="view-transition-name:poster-${C.id}"><canvas class="art" aria-hidden="true"></canvas><h1 class="ctit">${C.words.map(w=>`<span>${w}</span>`).join(" ")}</h1>
       <div class="cfoot"><p class="pfacts">${ex?`<b>${ex}</b>`:`<a class="setdate" href="../index.html#plan/${C.id}">Set the exam date</a>`}<span>${due?`${plural(due,"review")} due`:"No reviews due"}, ${nw} new ${nw===1?"prompt":"prompts"} waiting</span></p><a class="btn onposter" href="#today">Study now</a></div></section>
-    <div class="homegrid"><section><div class="hrow"><h2>Topics</h2><div class="row"><button class="btn sm" id="all">Tick all</button><button class="btn sm" id="none">Untick all</button></div></div><p class="note">Study, games and exercises use only the ticked topics.</p>
+    <div class="homegrid">${todoBox()}<section><div class="hrow"><h2>Topics</h2><div class="row"><button class="btn sm" id="all">Tick all</button><button class="btn sm" id="none">Untick all</button></div></div><p class="note">Study, games and exercises use only the ticked topics.</p>
         <ul class="topics">${D.topics.map(t=>{ const on=S.sel.includes(t.id), m=Math.round(topicMastery(t.id)*100); return `<li class="${on?"":"off"}"><label><input type="checkbox" data-t="${t.id}" ${on?"checked":""}><span><b>${esc(t.name)}</b><small>${esc(t.ch)}</small></span></label><span class="tbar" role="img" aria-label="${m}% learned"><i style="width:${m}%"></i></span><em>${m}%</em></li>`; }).join("")}</ul></section>
       <section class="side"><h2>How it is going</h2><dl class="facts">${facts.map(f=>`<div><dt>${f[0]}${f[1]!=null?`<small> of ${f[1]}</small>`:""}</dt><dd>${f[2]}</dd></div>`).join("")}</dl>
         <p class="note"><a href="#stats">See all your progress</a></p>
@@ -107,6 +110,7 @@ function viewHome(){
         <h2>Next</h2><ul class="next">${S.bookAt?`<li><a href="#book/${encodeURIComponent(S.bookAt.ch)}${S.bookAt.id?"/"+encodeURIComponent(S.bookAt.id):""}">Read on: ${esc(S.bookAt.t||"the book")}</a></li>`:`<li><a href="#book">Open the book</a></li>`}${wr?`<li><a href="#review">Fix ${plural(wr,"mistake")}</a></li>`:""}${XR?`<li><a href="#exer">Do an exercise with new numbers</a></li>`:""}${C.elements?`<li><a href="#elements">Learn the periodic table</a></li>`:""}<li><a href="#lightning/go">Play Lightning for 60 seconds</a></li>${savedKeys().length?`<li><a href="#saved">Look at the ${plural(savedKeys().length,"thing")} you saved</a></li>`:""}</ul>
         <p class="note foot">${syncOn()?`<span class="syncst"></span>`:`Progress is only on this device. <a href="../index.html#settings">Sync it with your other devices</a>`}<br><button type="button" class="link" id="reset">Erase the progress of this course</button></p></section></div>`);
   const cv=$(".chead .art"), h=$(".chead"); headArt=ART.mount(cv,C.art,C.palette,{host:h, zone:H=>innerWidth<=860?[$(".ctit").offsetTop+$(".ctit").offsetHeight, H-$(".cfoot").offsetHeight]:[0, H-$(".cfoot").offsetHeight]});
+  $$("[data-task]",app).forEach(li=>$("input",li).onchange=e=>{ setTask(li.dataset.task,{done:e.target.checked?1:0}); li.classList.toggle("done",e.target.checked); });
   $$("[data-t]",app).forEach(i=>i.onchange=()=>{ const id=i.dataset.t; S.sel=i.checked?S.sel.concat(id):S.sel.filter(x=>x!==id); save(); i.closest("li").classList.toggle("off",!i.checked); });
   $("#all").onclick=()=>{ S.sel=D.topics.map(t=>t.id); save(); viewHome(); }; $("#none").onclick=()=>{ S.sel=[]; save(); $$("[data-t]",app).forEach(i=>{ i.checked=false; i.closest("li").classList.add("off"); }); toast("Tick the topics you want. With none ticked, all of them are used."); };
   $("#reset").onclick=()=>{ if(confirm(`Erase all the progress of ${C.name}${syncOn()?" on every synced device":""}? The other courses are not touched. This can't be undone.`)){ S=blank(); S.seenTopics=D.topics.map(t=>t.id); S.epoch=Date.now(); put(KEY+"-elec",null); save(); route(); } };
@@ -425,6 +429,7 @@ document.addEventListener("keydown", e=>{
 const start = ()=>{
   views={home:viewHome,today:viewToday,exer:viewExer,book:viewBook,b:viewBookRef,lab:viewLab,drill:viewDrill,build:viewBuild,quiz:viewQuiz,flash:viewFlash,lightning:viewLightning,exam:viewExam,bank:viewBank,review:viewReview,formulas:viewFormulas,elec:viewElec,match:viewMatch,saved:viewSaved,stats:viewStats}; if(C.elements&&typeof viewElements==="function") views.elements=viewElements;
   store(); updateBadge(); route(); window.addEventListener("hashchange", route);
+  if(planSynced()) syncOnce(planSync()).then(ch=>{ if(ch&&cur==="home") route(); }).catch(()=>{});
   if(syncOn()){ syncNow(); setInterval(()=>{ if(!document.hidden) syncNow(); },120000); }
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden||pushT) syncNow(); }); window.addEventListener("online",syncNow);
 };

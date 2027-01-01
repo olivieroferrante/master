@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const app=$("#app"); let arts=[], cur="home";
-const NAV={home:["home","Courses"],play:["play","Play"],plan:["plan","Plan"],settings:["gear","Settings"]};
+const NAV={home:["home","Courses"],play:["play","Play"],plan:["plan","Plan"],todo:["todo","To do"],settings:["gear","Settings"]};
 $$(".hnav a").forEach(a=>{ const [i,t]=NAV[a.dataset.v]; a.innerHTML=ic(i)+`<span>${t}</span>`; });
 $(".hnav button").innerHTML=ic("search")+`<span>Search</span>`;
 
@@ -102,7 +102,38 @@ function editItem(id, sem){
     savePlan(q); viewPlan(); syncPlan(); });
   d.showModal(); if(id) $("[name=date]",d).focus({preventScroll:true});
 }
-const syncPlan=()=>{ clearTimeout(syncPlan.t); syncPlan.t=setTimeout(()=>syncOnce(planSync()).catch(()=>{}),800); };
+const syncPlan=pushPlan;
+
+// ---------- to do: day by day, for one course or for all ----------
+let todoC="", addDay="";
+function viewTodo(args){
+  if(args&&args[0]!=null&&(courseById[args[0]]||args[0]==="all")){ todoC=args[0]==="all"?"":args[0]; history.replaceState(null,"","#todo"); }
+  document.title="To do"; const now=isoToday(), all=taskList(todoC), late=all.filter(x=>x.day<now&&!x.done), past=all.filter(x=>x.day<now&&x.done).reverse(), days=[...new Set([now,...all.filter(x=>x.day>=now).map(x=>x.day)])].sort(), openPast=$("#past")&&$("#past").open;
+  const o={tag:!todoC,edit:true}, T=all.filter(x=>x.day===now), left=T.filter(x=>!x.done).length, ex=todoC?examText(todoC):"";
+  if(!addDay||addDay<now) addDay=now;
+  const rows=(l,q)=>`<ul class="tasks">${l.map(x=>taskRow(x,Object.assign({},o,q))).join("")}</ul>`;
+  app.innerHTML=`<div class="page todo"><h1>Day by day</h1>
+    <p class="lead">${ex?`<b>${ex}</b>. `:""}${!T.length?"Nothing planned for today.":left?`${plural(left,"thing")} left for today${T.length>left?`, ${T.length-left} done`:""}.`:"Everything for today is done."}</p>
+    <div class="cseg" role="group" aria-label="Course"><button type="button" data-c="" aria-pressed="${!todoC}">All</button>${COURSES.map(k=>`<button type="button" data-c="${k.id}" style="${paletteVars(k.palette)}" aria-pressed="${k.id===todoC}">${esc(k.short)}</button>`).join("")}</div>
+    <form class="addtask" id="addt"><input class="field" name="text" maxlength="200" required autocomplete="off" aria-label="What to do" placeholder="Add something to do"><input class="field" type="date" name="day" required aria-label="Day" value="${addDay}">${todoC?"":`<select class="field" name="course" aria-label="Course"><option value="">No course</option>${COURSES.map(k=>`<option value="${k.id}">${esc(k.short)}</option>`).join("")}</select>`}<button class="btn primary">Add</button></form>
+    ${late.length?`<section class="day late"><div class="dhead"><h2>Left behind</h2><button type="button" class="btn sm" id="move">Move to today</button></div>${rows(late,{day:true})}</section>`:""}
+    ${days.map(d=>{ const l=all.filter(x=>x.day===d); return `<section class="day ${d===now?"now":""}"><div class="dhead"><h2>${dayName(d)}</h2>${l.length?`<span>${l.filter(x=>x.done).length} of ${l.length} done</span>`:""}</div>${l.length?rows(l):`<p class="note">Nothing planned. Add something above.</p>`}</section>`; }).join("")}
+    ${past.length?`<details id="past" ${openPast?"open":""}><summary>Done on the past days (${past.length})</summary>${rows(past,{day:true})}</details>`:""}</div>`;
+  $$(".cseg button").forEach(b=>b.onclick=()=>{ todoC=b.dataset.c; viewTodo(); $(`.cseg [data-c="${todoC}"]`).focus({preventScroll:true}); });
+  $("#addt").onsubmit=e=>{ e.preventDefault(); const f=new FormData(e.target), t=String(f.get("text")).trim(), k=todoC||f.get("course")||""; if(!t) return; addDay=f.get("day"); setTask(null,{text:t,day:addDay,course:k}); viewTodo(); const s=$("#addt [name=course]"); if(s) s.value=k; $("#addt [name=text]").focus({preventScroll:true}); };
+  if($("#move")) $("#move").onclick=()=>{ late.forEach(x=>setTask(x.id,{day:now})); viewTodo(); };
+  $$("[data-task]").forEach(li=>{ const id=li.dataset.task; $("input",li).onchange=e=>{ setTask(id,{done:e.target.checked?1:0}); viewTodo(); const b=$$("[data-task]").find(z=>z.dataset.task===id); if(b) $("input",b).focus({preventScroll:true}); }; $("[data-edit]",li).onclick=()=>editTask(id); });
+}
+function editTask(id){
+  const x=getPlan().tasks[id]; if(!x) return; const d=document.createElement("dialog"); d.className="sheet"; d.setAttribute("aria-labelledby","dlgt");
+  d.innerHTML=`<form method="dialog"><h2 id="dlgt">Change this</h2><label>What to do<input name="text" required maxlength="200" value="${esc(x.text)}" autocomplete="off"></label>
+    <div class="two"><label>Day<input type="date" name="day" required value="${x.day}"></label><label>Course<select name="course"><option value="">No course</option>${COURSES.map(k=>`<option value="${k.id}" ${x.course===k.id?"selected":""}>${esc(k.short)}</option>`).join("")}</select></label></div>
+    <div class="actions"><button type="button" class="btn quiet" id="tdel">Remove</button><button type="button" class="btn" id="tno">Cancel</button><button class="btn primary" value="ok">Save</button></div></form>`;
+  document.body.appendChild(d); d.addEventListener("click",e=>{ if(e.target===d) d.close("no"); }); $("#tdel",d).onclick=()=>d.close("del"); $("#tno",d).onclick=()=>d.close("no");
+  d.addEventListener("close",()=>{ const v=d.returnValue, f=new FormData($("form",d)); d.remove(); if(v==="del") setTask(id,{gone:1}); else if(v==="ok"){ const k=f.get("course")||""; setTask(id,{text:String(f.get("text")).trim()||x.text,day:f.get("day")||x.day,course:k,go:k===x.course?x.go||"":""}); } else return; viewTodo(); });
+  d.showModal();
+}
+const typing=()=>{ const i=$("#addt [name=text]"); return !!(i&&(i.value||document.activeElement===i)); };
 
 // ---------- settings ----------
 function viewSettings(){
@@ -135,15 +166,15 @@ let busy=null;
 async function syncAll(loud){ if(busy) return busy; busy=(async()=>{ let changed=false, err=null; const sy=syncState();
     if(sy.all&&sy.token&&!planSynced()) try{ await connectAll(sy.token); }catch(e){ err=e; }
     for(const d of COURSES.map(courseSync).concat(planSync())) try{ if(await syncOnce(d)) changed=true; }catch(e){ err=e; }
-    if(changed&&(cur==="home"||cur==="plan")&&!$("dialog")) route(); if(err&&loud) throw err; })(); try{ return await busy; }finally{ busy=null; } }
+    if(changed&&(cur==="home"||cur==="plan"||cur==="todo")&&!$("dialog")&&!typing()) route(); if(err&&loud) throw err; })(); try{ return await busy; }finally{ busy=null; } }
 
 // ---------- router ----------
-const V={home:viewHome,play:viewPlay,plan:viewPlan,settings:viewSettings};
+const V={home:viewHome,play:viewPlay,plan:viewPlan,todo:viewTodo,settings:viewSettings};
 function route(){ const q=decodeURIComponent(location.hash.slice(1)||"home").split("/"); cur=V[q[0]]?q[0]:"home"; document.body.dataset.v=cur; if(cur!=="home"){ arts.forEach(a=>a.stop()); arts=[]; } $$(".hnav a").forEach(a=>{ const on=a.dataset.v===cur; a.classList.toggle("on",on); on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"); }); V[cur](q.slice(1)); const tc=$('meta[name="theme-color"]'); tc.content=getComputedStyle(document.body).backgroundColor; }
 addEventListener("hashchange",()=>{ route(); scrollTo(0,0); });
 addEventListener("themechange",()=>route());
 addEventListener("pageshow",e=>{ if(e.persisted) route(); });
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ syncAll(); if(cur==="home") route(); } });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ syncAll(); if(cur==="home"||cur==="todo"&&!$("dialog")&&!typing()) route(); } });
 let rw=innerWidth; addEventListener("resize",()=>{ if(cur==="plan"&&innerWidth!==rw&&!$("dialog")){ rw=innerWidth; viewPlan(); } });
 route(); document.fonts&&document.fonts.ready.then(()=>{ if(cur==="home") fit(); });
 if(navigator.onLine!==false) syncAll();

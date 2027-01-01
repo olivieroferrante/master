@@ -30,6 +30,7 @@ To update it later, upload only the files that changed, in the same place. After
 - **Exam simulation**: past papers, random papers, and mock exams with model answers where each step shows its points.
 - **Formulas**, Print: the formula sheet on paper or in a PDF. Printing works on the chapters of the book too.
 - **Periodic table** (Solid State): cards, quizzes and a game to learn the 118 elements, with the symbol, the Italian and English names and Z.
+- **To do** (in the menu of the home): what to do, day by day, for one course or for all. The page of each course shows its things for today. What you leave behind can be moved to today with one button. It syncs with the plan.
 - On the Mac press **?** for the list of the keys.
 
 ## What is where
@@ -58,7 +59,7 @@ These content files are the same as in the old websites, so a new version of one
 
 1. Make a new folder with `data.js`, `drill.js`, `book.js`, `lab.js`, `figs/` and, if needed, `exer.js`, in the same format as `semi`. Copy `semi/index.html` and change the course id, the title and the colour. Remove the `exer.js`, `mocks.js` and `papers.js` lines if the course does not use them.
 2. Write `exam.js`. For an exam made of papers start from `semi/exam.js`; for open questions start from `solid/exam.js`.
-3. Add a block to `courses.js`. Choose new storage names and a new gist name. Two artworks are ready and unused: `fringes` and `orbits`.
+3. Add a block to `courses.js` (`todo` is optional: a ready-made list of things to do by day). Choose new storage names and a new gist name. Two artworks are ready and unused: `fringes` and `orbits`.
 4. Run `python3 tools/update.py`. It updates the offline list and warns if a folder has more than 100 files.
 
 Rules worth keeping: never change the id of an item (the progress is saved under it), never put the GitHub token in a file, load content with `<script>` and not with `fetch` (otherwise the double click stops working).
